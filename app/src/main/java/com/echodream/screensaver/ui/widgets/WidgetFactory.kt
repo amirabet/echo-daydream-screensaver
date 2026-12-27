@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -17,8 +18,11 @@ import android.widget.TextView
 import com.echodream.screensaver.data.ColumnConfig
 import com.echodream.screensaver.data.DreamPalette
 import com.echodream.screensaver.data.FontFamilyOption
+import com.echodream.screensaver.data.WeatherIconMode
 import com.echodream.screensaver.data.WidgetType
+import com.echodream.screensaver.network.WeatherSnapshot
 import com.echodream.screensaver.network.WeatherResult
+import com.echodream.screensaver.network.HourlyForecast
 import com.echodream.screensaver.ui.icons.WeatherIconView
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -34,7 +38,8 @@ class WidgetHolder(
     val analogClock: AnalogClockView? = null,
     val flipClock: FlipClockView? = null,
     val calendarGrid: CalendarGridView? = null,
-    val dateText: TextView? = null
+    val dateText: TextView? = null,
+    val weeklyForecast: WeeklyForecastView? = null
 )
 
 class AnalogClockView(context: Context, private val accentColor: Int) : View(context) {
@@ -358,6 +363,254 @@ class CalendarGridView(
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
 }
 
+class WeeklyForecastView(
+    context: Context,
+    private val palette: DreamPalette,
+    private val iconMode: WeatherIconMode,
+    private val typeface: Typeface
+) : LinearLayout(context) {
+    private val cityText = TextView(context)
+    private val temperatureText = TextView(context)
+    private val freshnessText = TextView(context)
+    val currentIcon = WeatherIconView(context)
+    private val dayCells = mutableListOf<DayCell>()
+    private val hourCells = mutableListOf<HourCell>()
+    private val hourlyTitle = TextView(context)
+    private val hourlyRow = LinearLayout(context)
+
+    private data class DayCell(
+        val root: LinearLayout,
+        val dayText: TextView,
+        val icon: WeatherIconView,
+        val highText: TextView,
+        val lowText: TextView
+    )
+
+    private data class HourCell(
+        val root: LinearLayout,
+        val timeText: TextView,
+        val icon: WeatherIconView,
+        val temperatureText: TextView
+    )
+
+    init {
+        orientation = VERTICAL
+        val header = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleColumn = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        cityText.apply {
+            textSize = 22f
+            setTextColor(palette.primaryText)
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        freshnessText.apply {
+            textSize = 14f
+            setTextColor(palette.secondaryText)
+            this.typeface = typeface
+        }
+        temperatureText.apply {
+            text = "--°"
+            textSize = 38f
+            setTextColor(palette.primaryText)
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        currentIcon.apply {
+            layoutParams = LayoutParams(dp(64), dp(64)).apply {
+                marginStart = dp(12)
+                marginEnd = dp(12)
+            }
+            this.iconMode = this@WeeklyForecastView.iconMode
+            weatherCode = -1
+        }
+        titleColumn.addView(cityText)
+        titleColumn.addView(freshnessText)
+        header.addView(titleColumn, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(temperatureText)
+        header.addView(currentIcon)
+        addView(header, LayoutParams(LayoutParams.MATCH_PARENT, dp(88)))
+
+        hourlyTitle.apply {
+            text = "PRÓXIMAS HORAS"
+            textSize = 13f
+            setTextColor(palette.secondaryText)
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            setPadding(0, dp(4), 0, dp(2))
+        }
+        addView(hourlyTitle, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        hourlyRow.apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        repeat(5) {
+            val hourCell = LinearLayout(context).apply {
+                orientation = VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(2), dp(3), dp(2), dp(3))
+            }
+            val timeText = TextView(context).apply {
+                textSize = 13f
+                setTextColor(palette.secondaryText)
+                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+            }
+            val icon = WeatherIconView(context).apply {
+                layoutParams = LayoutParams(dp(30), dp(30)).apply {
+                    topMargin = dp(2)
+                    bottomMargin = dp(2)
+                }
+                iconMode = this@WeeklyForecastView.iconMode
+                weatherCode = -1
+            }
+            val temperature = TextView(context).apply {
+                textSize = 16f
+                setTextColor(palette.primaryText)
+                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+            }
+            hourCell.addView(timeText)
+            hourCell.addView(icon)
+            hourCell.addView(temperature)
+            hourlyRow.addView(hourCell, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+            hourCells.add(HourCell(hourCell, timeText, icon, temperature))
+        }
+        addView(hourlyRow, LayoutParams(LayoutParams.MATCH_PARENT, dp(82)))
+
+        val dailyTitle = TextView(context).apply {
+            text = "PRÓXIMOS DÍAS"
+            textSize = 13f
+            setTextColor(palette.secondaryText)
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            setPadding(0, dp(4), 0, dp(2))
+        }
+        addView(dailyTitle, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
+        val dailyRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        repeat(7) { index ->
+            val dayCell = LinearLayout(context).apply {
+                orientation = VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(2), dp(8), dp(2), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(48, Color.red(palette.accent), Color.green(palette.accent), Color.blue(palette.accent)))
+                    cornerRadius = dp(12).toFloat()
+                }
+            }
+            val dayText = TextView(context).apply {
+                textSize = 13f
+                setTextColor(palette.secondaryText)
+                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                maxLines = 1
+            }
+            val icon = WeatherIconView(context).apply {
+                layoutParams = LayoutParams(dp(34), dp(34)).apply {
+                    topMargin = dp(4)
+                    bottomMargin = dp(4)
+                }
+                iconMode = this@WeeklyForecastView.iconMode
+                weatherCode = -1
+            }
+            val highText = TextView(context).apply {
+                textSize = 16f
+                setTextColor(palette.primaryText)
+                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+            }
+            val lowText = TextView(context).apply {
+                textSize = 14f
+                setTextColor(palette.secondaryText)
+                this.typeface = typeface
+                gravity = Gravity.CENTER
+            }
+            dayCell.addView(dayText)
+            dayCell.addView(icon)
+            dayCell.addView(highText)
+            dayCell.addView(lowText)
+            dailyRow.addView(
+                dayCell,
+                LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
+                    marginStart = dp(2)
+                    marginEnd = dp(2)
+                }
+            )
+            dayCells.add(DayCell(dayCell, dayText, icon, highText, lowText))
+        }
+        addView(dailyRow, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    fun bind(
+        data: com.echodream.screensaver.network.WeatherSnapshot,
+        stale: Boolean = false,
+        refreshFailed: Boolean = false
+    ) {
+        cityText.text = data.cityName
+        temperatureText.text = "${data.temperatureC.toInt()}°"
+        freshnessText.text = when {
+            stale -> "Datos meteorológicos antiguos"
+            refreshFailed -> "No se pudo actualizar"
+            else -> "Previsión semanal"
+        }
+        currentIcon.weatherCode = if (stale || refreshFailed) -2 else data.weatherCode
+        val hourly = data.hourly.take(hourCells.size)
+        hourlyTitle.visibility = if (hourly.isEmpty()) View.GONE else View.VISIBLE
+        hourlyRow.visibility = if (hourly.isEmpty()) View.GONE else View.VISIBLE
+        hourCells.forEachIndexed { index, cell ->
+            val forecast = hourly.getOrNull(index)
+            if (forecast == null) {
+                cell.root.visibility = View.GONE
+            } else {
+                cell.root.visibility = View.VISIBLE
+                cell.timeText.text = forecast.time.substringAfter('T').take(5)
+                cell.icon.weatherCode = forecast.weatherCode
+                cell.temperatureText.text = "${forecast.temperatureC.toInt()}°"
+            }
+        }
+        val locale = Locale("es", "ES")
+        val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val dayFormat = SimpleDateFormat("EEE", locale)
+        dayCells.forEachIndexed { index, cell ->
+            val forecast = data.daily.getOrNull(index)
+            if (forecast == null) {
+                cell.root.visibility = View.GONE
+            } else {
+                cell.root.visibility = View.VISIBLE
+                cell.dayText.text = if (index == 0) "Hoy" else runCatching {
+                    dayFormat.format(inputFormat.parse(forecast.date)!!)
+                        .replaceFirstChar { it.titlecase(locale) }
+                }.getOrElse { forecast.date.takeLast(2) }
+                cell.icon.weatherCode = forecast.weatherCode
+                cell.highText.text = "${forecast.tempMaxC.toInt()}°"
+                cell.lowText.text = "${forecast.tempMinC.toInt()}°"
+            }
+        }
+    }
+
+    fun showError(message: String) {
+        cityText.text = "Previsión no disponible"
+        freshnessText.text = message
+        temperatureText.text = "--°"
+        currentIcon.weatherCode = -1
+        hourlyTitle.visibility = View.GONE
+        hourlyRow.visibility = View.GONE
+        hourCells.forEach { it.root.visibility = View.GONE }
+        dayCells.forEach { it.root.visibility = View.GONE }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+}
+
 object WidgetFactory {
 
     fun nextWidgetType(current: WidgetType, hasCity: Boolean): WidgetType {
@@ -594,9 +847,27 @@ object WidgetFactory {
                 )
             }
 
-            WidgetType.CURRENT_WEATHER, WidgetType.WEEKLY_WEATHER -> {
+            WidgetType.WEEKLY_WEATHER -> {
+                val forecast = WeeklyForecastView(context, palette, config.weatherIconMode, typeface)
+                container.addView(
+                    forecast,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        0,
+                        1f
+                    )
+                )
+                WidgetHolder(
+                    container,
+                    weatherIcon = forecast.currentIcon,
+                    widgetType = config.widgetType,
+                    weeklyForecast = forecast
+                )
+            }
+
+            WidgetType.CURRENT_WEATHER -> {
                 val title = TextView(context).apply {
-                    text = if (config.widgetType == WidgetType.CURRENT_WEATHER) "Current Weather" else "Weekly Forecast"
+                    text = "Current Weather"
                     textSize = 26f
                     setTextColor(palette.primaryText)
                     this.typeface = typeface
@@ -642,43 +913,35 @@ object WidgetFactory {
     fun bindWeather(holder: WidgetHolder, result: WeatherResult) {
         when (result) {
             is WeatherResult.Fresh -> {
-                holder.weatherIcon?.weatherCode = result.data.weatherCode
-                holder.weatherStatusText?.text = formatWeatherText(holder, result.data)
+                holder.weeklyForecast?.bind(result.data) ?: run {
+                    holder.weatherIcon?.weatherCode = result.data.weatherCode
+                    holder.weatherStatusText?.text = formatWeatherText(result.data)
+                }
             }
             is WeatherResult.CachedError -> {
-                holder.weatherIcon?.weatherCode = -2
-                val tag = if (result.stale24h) "Stale (>24h)" else "Update failed"
-                holder.weatherStatusText?.text = "${formatWeatherText(holder, result.data)} · $tag"
+                if (holder.weeklyForecast != null) {
+                    holder.weeklyForecast.bind(
+                        result.data,
+                        stale = result.stale24h,
+                        refreshFailed = !result.stale24h
+                    )
+                } else {
+                    holder.weatherIcon?.weatherCode = -2
+                    val tag = if (result.stale24h) "Stale (>24h)" else "Update failed"
+                    holder.weatherStatusText?.text = "${formatWeatherText(result.data)} · $tag"
+                }
             }
             is WeatherResult.ErrorNoCache -> {
-                holder.weatherIcon?.weatherCode = -1
-                holder.weatherStatusText?.text = result.message
+                holder.weeklyForecast?.showError(result.message) ?: run {
+                    holder.weatherIcon?.weatherCode = -1
+                    holder.weatherStatusText?.text = result.message
+                }
             }
         }
     }
 
-    private fun formatWeatherText(holder: WidgetHolder, data: com.echodream.screensaver.network.WeatherSnapshot): String {
-        if (holder.widgetType != WidgetType.WEEKLY_WEATHER) {
-            return "${data.cityName}  ${data.temperatureC.toInt()}°C"
-        }
-        if (data.daily.isEmpty()) {
-            return "${data.cityName}  ${data.temperatureC.toInt()}°C"
-        }
-
-        val forecast = data.daily.take(7).joinToString("\n") { day ->
-            "${formatForecastDate(day.date)}  ${day.tempMaxC.toInt()}°/${day.tempMinC.toInt()}°C"
-        }
-        return "${data.cityName}\n$forecast"
-    }
-
-    private fun formatForecastDate(date: String): String {
-        val parsed = runCatching {
-            val input = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            val output = SimpleDateFormat("EEE", Locale("es", "ES"))
-            output.format(input.parse(date)!!)
-        }.getOrElse { date.takeLast(5).replace('-', '/') }
-        return parsed
-    }
+    private fun formatWeatherText(data: WeatherSnapshot): String =
+        "${data.cityName}  ${data.temperatureC.toInt()}°C"
 
     private fun resolveTypeface(option: FontFamilyOption): Typeface = when (option) {
         FontFamilyOption.SANS_SERIF -> Typeface.SANS_SERIF

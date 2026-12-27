@@ -9,6 +9,7 @@
 - Restyled the calendar with a bold accent month heading, compact month arrows, Spanish weekday labels, and a circular highlight for today.
 - Added long-press widget cycling (digital → analog → flip → calendar); weather widgets are included when a city is configured. The selected widget is saved.
 - Added Open-Meteo city search, current conditions, weekly forecasts, 30-minute refreshes, weather caching, and offline/error states.
+- Redesigned weekly weather with an upcoming-hours strip, a seven-day icon forecast, and daily high/low temperatures; air quality is omitted when unavailable.
 - Added drawable weather icons for WMO conditions, including day/night variants and offline, no-data, and unknown states; supports color, monochrome, and inverted monochrome filters.
 - Added full-screen preview and immersive screensaver behavior.
 - Added configurable day/night brightness (defaults: 50%/10%), dimming after one minute of inactivity, and tap actions to restore brightness or exit the screensaver.
