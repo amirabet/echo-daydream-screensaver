@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0 - 2026-12-27
+
+- Redesigned Current Weather with a compact icon, temperature, and city pill plus the upcoming-hours forecast strip.
+- Anchored the current-weather hourly strip at the widget bottom and styled city pills with the translucent rounded forecast-card treatment.
+
 ## 0.0.3 - 2026-12-27
 
 - Removed the separator dots between the hour and minute flip-clock cards.

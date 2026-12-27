@@ -10,6 +10,7 @@ It uses Android's `DreamService` API and presents clocks, calendars, and weather
 - Android 11 / API 30+ system-bar handling
 - Two independent 50/50 widget columns
 - Digital, flip, analog, calendar, current-weather, and weekly-weather widgets
+- Current weather summary with icon, temperature, city, and upcoming hourly forecast
 - Ten predefined LineageOS-inspired palettes
 - Configurable widget fonts and weather icon modes
 - Optional calendar month navigation
