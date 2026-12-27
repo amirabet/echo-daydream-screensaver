@@ -348,7 +348,7 @@ object WidgetFactory {
                 holder.weatherStatusText?.text = formatWeatherText(holder, result.data)
             }
             is WeatherResult.CachedError -> {
-                holder.weatherIcon?.weatherCode = result.data.weatherCode
+                holder.weatherIcon?.weatherCode = -2
                 val tag = if (result.stale24h) "Stale (>24h)" else "Update failed"
                 holder.weatherStatusText?.text = "${formatWeatherText(holder, result.data)} · $tag"
             }

@@ -3,9 +3,13 @@ package com.echodream.screensaver.ui.icons
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.drawable.Drawable
 import android.view.View
 import com.echodream.screensaver.data.WeatherIconMode
+import com.echodream.screensaver.R
+import java.util.Calendar
 
 class WeatherIconView(context: Context) : View(context) {
     var weatherCode: Int = 0
@@ -13,63 +17,56 @@ class WeatherIconView(context: Context) : View(context) {
     var iconMode: WeatherIconMode = WeatherIconMode.COLOR
         set(value) { field = value; invalidate() }
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var drawableCache: Drawable? = null
+    private var cachedResourceId = 0
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val size = minOf(width, height).toFloat()
-        val cx = width / 2f
-        val cy = height / 2f
+        if (size <= 0f) return
 
-        val sunColor = when (iconMode) {
-            WeatherIconMode.COLOR -> 0xFFFACC15.toInt()
-            WeatherIconMode.MONOCHROME -> Color.BLACK
-            WeatherIconMode.MONOCHROME_INVERTED -> Color.WHITE
+        val resourceId = resolveResourceId(weatherCode)
+        if (resourceId != cachedResourceId) {
+            drawableCache = resources.getDrawable(resourceId, null).mutate()
+            cachedResourceId = resourceId
         }
-        val cloudColor = when (iconMode) {
-            WeatherIconMode.COLOR -> 0xFFE2E8F0.toInt()
-            WeatherIconMode.MONOCHROME -> Color.DKGRAY
-            WeatherIconMode.MONOCHROME_INVERTED -> 0xFFF1F5F9.toInt()
+        val drawable = drawableCache ?: return
+        drawable.colorFilter = when (iconMode) {
+            WeatherIconMode.COLOR -> null
+            WeatherIconMode.MONOCHROME -> PorterDuffColorFilter(Color.BLACK, PorterDuff.Mode.SRC_IN)
+            WeatherIconMode.MONOCHROME_INVERTED -> PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
         }
-        val rainColor = when (iconMode) {
-            WeatherIconMode.COLOR -> 0xFF38BDF8.toInt()
-            WeatherIconMode.MONOCHROME -> Color.BLACK
-            WeatherIconMode.MONOCHROME_INVERTED -> 0xFFBAE6FD.toInt()
-        }
+        val left = ((width - size) / 2f).toInt()
+        val top = ((height - size) / 2f).toInt()
+        drawable.setBounds(left, top, left + size.toInt(), top + size.toInt())
+        drawable.draw(canvas)
+    }
 
-        when (weatherCode) {
-            0 -> {
-                paint.color = sunColor
-                canvas.drawCircle(cx, cy, size * 0.28f, paint)
-            }
-            1, 2, 3 -> {
-                paint.color = sunColor
-                canvas.drawCircle(cx + size * 0.08f, cy - size * 0.08f, size * 0.22f, paint)
-                paint.color = cloudColor
-                canvas.drawRoundRect(cx - size * 0.34f, cy - size * 0.04f, cx + size * 0.34f, cy + size * 0.26f, size * 0.14f, size * 0.14f, paint)
-            }
-            in 51..67, in 80..82 -> {
-                paint.color = cloudColor
-                canvas.drawRoundRect(cx - size * 0.34f, cy - size * 0.22f, cx + size * 0.34f, cy + size * 0.08f, size * 0.14f, size * 0.14f, paint)
-                paint.color = rainColor
-                paint.strokeWidth = size * 0.06f
-                for (dx in listOf(-0.2f, 0f, 0.2f)) {
-                    canvas.drawLine(cx + size * dx, cy + size * 0.14f, cx + size * (dx - 0.08f), cy + size * 0.34f, paint)
-                }
-            }
-            in 95..99 -> {
-                paint.color = cloudColor
-                canvas.drawRoundRect(cx - size * 0.34f, cy - size * 0.24f, cx + size * 0.34f, cy + size * 0.06f, size * 0.14f, size * 0.14f, paint)
-                paint.color = 0xFFFACC15.toInt()
-                canvas.drawCircle(cx, cy + size * 0.24f, size * 0.09f, paint)
-            }
-            else -> {
-                paint.color = sunColor
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = size * 0.07f
-                canvas.drawCircle(cx, cy, size * 0.26f, paint)
-                paint.style = Paint.Style.FILL
-            }
+    private fun resolveResourceId(code: Int): Int {
+        val isDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 6..17
+        return when (code) {
+            -1 -> R.drawable.ic_weather_no_data
+            -2 -> R.drawable.ic_weather_offline
+            -3 -> R.drawable.ic_weather_wind
+            -4 -> R.drawable.ic_weather_wind_gusts
+            -5 -> R.drawable.ic_weather_hail
+            -6 -> R.drawable.ic_weather_blizzard
+            0 -> if (isDay) R.drawable.ic_weather_clear_day else R.drawable.ic_weather_clear_night
+            1 -> if (isDay) R.drawable.ic_weather_mostly_clear_day else R.drawable.ic_weather_mostly_clear_night
+            2 -> if (isDay) R.drawable.ic_weather_partly_cloudy_day else R.drawable.ic_weather_partly_cloudy_night
+            3 -> R.drawable.ic_weather_cloudy
+            45, 48 -> R.drawable.ic_weather_fog
+            51, 53, 55 -> R.drawable.ic_weather_drizzle
+            56, 57 -> R.drawable.ic_weather_freezing_drizzle
+            61, 63, 65 -> R.drawable.ic_weather_rain
+            66, 67 -> R.drawable.ic_weather_freezing_rain
+            71, 73, 75, 77 -> R.drawable.ic_weather_snow
+            80, 81 -> if (isDay) R.drawable.ic_weather_showers_day else R.drawable.ic_weather_showers_night
+            82 -> R.drawable.ic_weather_rain_clouds
+            85, 86 -> R.drawable.ic_weather_snow_showers
+            95 -> if (isDay) R.drawable.ic_weather_thunder_day else R.drawable.ic_weather_thunder_night
+            96, 99 -> R.drawable.ic_weather_thunder_severe
+            else -> R.drawable.ic_weather_unknown
         }
     }
 }
