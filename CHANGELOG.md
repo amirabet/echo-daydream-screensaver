@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-27
+
+- Matched the flip, digital, and analog clock top positions with a shared inset.
+- Changed flip-clock digits to use the selected palette accent color, matching widget titles.
+
 ## 0.1.0 - 2026-12-27
 
 - Redesigned Current Weather with a compact icon, temperature, and city pill plus the upcoming-hours forecast strip.

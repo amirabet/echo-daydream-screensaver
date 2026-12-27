@@ -31,6 +31,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+private const val CLOCK_TOP_INSET_DP = 32
+
 class WidgetHolder(
     val root: View,
     val weatherIcon: WeatherIconView? = null,
@@ -78,7 +80,7 @@ class AnalogClockView(context: Context, private val palette: DreamPalette) : Vie
         super.onDraw(canvas)
         val cx = width / 2f
         val density = resources.displayMetrics.density
-        val topInset = density * 24f
+        val topInset = density * CLOCK_TOP_INSET_DP
         val radius = minOf(
             width * 0.42f,
             (height - topInset).coerceAtLeast(1f) * 0.46f
@@ -151,7 +153,7 @@ class FlipClockView(
         )
     }
     private val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (darkStyle) palette.primaryText else palette.defaultCardBg
+        color = palette.accent
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     }
@@ -213,13 +215,18 @@ class FlipClockView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val gap = resources.displayMetrics.density * 18f
-        val cardHeight = minOf(height * 0.84f, (width - gap) / 1.64f)
+        val density = resources.displayMetrics.density
+        val top = density * CLOCK_TOP_INSET_DP
+        val gap = density * 18f
+        val cardHeight = minOf(
+            height * 0.84f,
+            (height - top).coerceAtLeast(1f),
+            (width - gap) / 1.64f
+        )
             .coerceAtLeast(1f)
         val cardWidth = cardHeight * 0.82f
         val totalWidth = cardWidth * 2f + gap
         val startX = (width - totalWidth) / 2f
-        val top = (height - cardHeight) * 0.18f
         val leftHour = startX
         val leftMinute = leftHour + cardWidth + gap
         val radius = cardHeight * 0.075f
@@ -958,7 +965,7 @@ object WidgetFactory {
                         FrameLayout.LayoutParams.WRAP_CONTENT,
                         FrameLayout.LayoutParams.WRAP_CONTENT,
                         Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    ).apply { topMargin = dp(context, 32) }
+                        ).apply { topMargin = dp(context, CLOCK_TOP_INSET_DP) }
                 )
                 container.addView(
                     digitalClockArea,
