@@ -8,7 +8,6 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.text.TextUtils
-import android.text.TextPaint
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -41,7 +40,6 @@ class WidgetHolder(
     val analogClock: AnalogClockView? = null,
     val flipClock: FlipClockView? = null,
     val calendarGrid: CalendarGridView? = null,
-    val dateText: TextView? = null,
     val weeklyForecast: WeeklyForecastView? = null,
     val weatherTemperatureText: TextView? = null,
     val dateWeekdayText: TextView? = null,
@@ -61,27 +59,11 @@ private fun TextView.applyWidgetTitleStyle(palette: DreamPalette, typeface: Type
 private fun colorWithAlpha(color: Int, alpha: Int): Int =
     Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
-class AnalogClockView(
-    context: Context,
-    private val palette: DreamPalette,
-    iconMode: WeatherIconMode,
-    private val showWeather: Boolean,
-    typeface: Typeface
-) : View(context) {
+class AnalogClockView(context: Context, private val palette: DreamPalette) : View(context) {
     private var hour = 12
     private var minute = 0
     private var second = 0
-    private var weatherCaption = ""
-    private val weatherIcon = WeatherIconView(context).apply {
-        this.iconMode = iconMode
-        weatherCode = -1
-    }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val captionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.defaultCardBg
-        textAlign = Paint.Align.CENTER
-        this.typeface = typeface
-    }
 
     fun setTime(now: Date) {
         val calendar = Calendar.getInstance(Locale.US)
@@ -89,12 +71,6 @@ class AnalogClockView(
         hour = calendar.get(Calendar.HOUR)
         minute = calendar.get(Calendar.MINUTE)
         second = calendar.get(Calendar.SECOND)
-        invalidate()
-    }
-
-    fun setWeather(weatherCode: Int, caption: String) {
-        weatherIcon.weatherCode = weatherCode
-        weatherCaption = caption
         invalidate()
     }
 
@@ -106,31 +82,17 @@ class AnalogClockView(
         val density = resources.displayMetrics.density
 
         paint.style = Paint.Style.FILL
-        paint.color = palette.primaryText
+        paint.color = colorWithAlpha(palette.accent, 48)
         canvas.drawCircle(cx, cy, radius, paint)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = density * 6f
+        paint.strokeWidth = density * 3f
         paint.color = palette.accent
-        canvas.drawCircle(cx, cy, radius - density * 3f, paint)
-        paint.strokeWidth = density
-        paint.color = Color.argb(45, Color.red(palette.accent), Color.green(palette.accent), Color.blue(palette.accent))
-        canvas.drawCircle(cx, cy, radius * 0.91f, paint)
+        canvas.drawCircle(cx, cy, radius - density * 1.5f, paint)
 
-        for (tick in 0 until 60) {
-            val angle = Math.toRadians((tick * 6 - 90).toDouble())
-            val outer = radius * 0.86f
-            val inner = if (tick % 5 == 0) radius * 0.77f else radius * 0.82f
-            val cos = kotlin.math.cos(angle).toFloat()
-            val sin = kotlin.math.sin(angle).toFloat()
-            paint.strokeWidth = if (tick % 5 == 0) density * 3f else density
-            paint.color = palette.defaultCardBg
-            canvas.drawLine(cx + inner * cos, cy + inner * sin, cx + outer * cos, cy + outer * sin, paint)
-        }
-
-        drawHourLabels(canvas, cx, cy, radius)
-        drawHand(canvas, cx, cy, radius, (hour % 12 + minute / 60f) * 30f, radius * 0.48f, density * 8f)
-        drawHand(canvas, cx, cy, radius, (minute + second / 60f) * 6f, radius * 0.68f, density * 5f)
-        paint.strokeWidth = density * 2f
+        drawHand(canvas, cx, cy, (hour % 12 + minute / 60f) * 30f, radius * 0.48f, density * 7f, palette.primaryText)
+        drawHand(canvas, cx, cy, (minute + second / 60f) * 6f, radius * 0.72f, density * 4f, palette.primaryText)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = density * 1.5f
         paint.strokeCap = Paint.Cap.ROUND
         paint.color = palette.accent
         val secondAngle = Math.toRadians((second * 6 - 90).toDouble())
@@ -145,48 +107,31 @@ class AnalogClockView(
         paint.style = Paint.Style.FILL
         paint.color = palette.accent
         canvas.drawCircle(cx, cy, density * 8f, paint)
-        paint.color = palette.defaultCardBg
+        paint.color = palette.primaryText
         canvas.drawCircle(cx, cy, density * 3f, paint)
-
-        if (showWeather) {
-            val iconSize = minOf(radius * 0.25f, density * 68f)
-            val iconTop = cy + radius * 0.43f
-            weatherIcon.drawIconAt(canvas, cx - iconSize / 2f, iconTop, iconSize)
-            if (weatherCaption.isNotBlank()) {
-                captionPaint.textSize = minOf(radius * 0.095f, density * 18f)
-                val caption = TextUtils.ellipsize(
-                    weatherCaption,
-                    captionPaint,
-                    radius * 1.45f,
-                    TextUtils.TruncateAt.END
-                ).toString()
-                canvas.drawText(caption, cx, cy + radius * 0.86f, captionPaint)
-            }
-        }
     }
 
-    private fun drawHourLabels(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
-        paint.style = Paint.Style.FILL
-        paint.color = palette.defaultCardBg
-        paint.textAlign = Paint.Align.CENTER
-        paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-        paint.textSize = radius * 0.12f
-        val labelRadius = radius * 0.66f
-        listOf(12, 3, 6, 9).forEach { label ->
-            val angle = Math.toRadians((label * 30 - 90).toDouble())
-            val x = cx + labelRadius * kotlin.math.cos(angle).toFloat()
-            val y = cy + labelRadius * kotlin.math.sin(angle).toFloat() + paint.textSize * 0.35f
-            canvas.drawText(label.toString(), x, y, paint)
-        }
-    }
-
-    private fun drawHand(canvas: Canvas, cx: Float, cy: Float, radius: Float, degrees: Float, length: Float, width: Float) {
+    private fun drawHand(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        degrees: Float,
+        length: Float,
+        width: Float,
+        color: Int
+    ) {
         val angle = Math.toRadians((degrees - 90).toDouble())
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = width
         paint.strokeCap = Paint.Cap.ROUND
-        paint.color = palette.defaultCardBg
-        canvas.drawLine(cx, cy, cx + length * kotlin.math.cos(angle).toFloat(), cy + length * kotlin.math.sin(angle).toFloat(), paint)
+        paint.color = color
+        canvas.drawLine(
+            cx,
+            cy,
+            cx + length * kotlin.math.cos(angle).toFloat(),
+            cy + length * kotlin.math.sin(angle).toFloat(),
+            paint
+        )
     }
 }
 
@@ -788,6 +733,15 @@ class WeeklyForecastView(
 
 object WidgetFactory {
 
+    private data class ClockFooter(
+        val root: LinearLayout,
+        val weatherIcon: WeatherIconView,
+        val temperatureText: TextView,
+        val locationText: TextView,
+        val weekdayText: TextView,
+        val monthDateText: TextView
+    )
+
     fun nextWidgetType(
         current: WidgetType,
         hasCity: Boolean,
@@ -825,6 +779,112 @@ object WidgetFactory {
         attach(holder.root)
     }
 
+    private fun createClockFooter(
+        context: Context,
+        config: ColumnConfig,
+        palette: DreamPalette,
+        typeface: Typeface
+    ): ClockFooter {
+        val icon = WeatherIconView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(context, 48), dp(context, 48))
+            iconMode = config.weatherIconMode
+        }
+        val temperature = TextView(context).apply {
+            text = "--°"
+            textSize = 18f
+            setTextColor(palette.primaryText)
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            maxLines = 1
+        }
+        val location = TextView(context).apply {
+            text = "Cargando..."
+            textSize = 13f
+            setTextColor(palette.secondaryText)
+            this.typeface = typeface
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val weatherText = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(temperature)
+            addView(location)
+        }
+        val weatherPill = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(context, 12), dp(context, 6), dp(context, 16), dp(context, 6))
+            background = GradientDrawable().apply {
+                setColor(colorWithAlpha(palette.accent, 48))
+                cornerRadius = dp(context, 12).toFloat()
+            }
+            visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
+            addView(icon)
+            addView(
+                weatherText,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = dp(context, 8) }
+            )
+        }
+
+        val weekday = TextView(context).apply {
+            textSize = 17f
+            setTextColor(palette.primaryText)
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val monthDate = TextView(context).apply {
+            textSize = 14f
+            setTextColor(palette.secondaryText)
+            this.typeface = typeface
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+        val datePill = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4))
+            background = GradientDrawable().apply {
+                setColor(colorWithAlpha(palette.accent, 48))
+                cornerRadius = dp(context, 12).toFloat()
+            }
+            addView(weekday)
+            addView(monthDate)
+        }
+
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val halfGap = dp(context, 9)
+        val weatherSlot = FrameLayout(context).apply {
+            addView(
+                weatherPill,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        row.addView(
+            weatherSlot,
+            LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
+                marginEnd = halfGap
+            }
+        )
+        row.addView(
+            datePill,
+            LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
+                marginStart = halfGap
+            }
+        )
+        return ClockFooter(row, icon, temperature, location, weekday, monthDate)
+    }
+
     fun create(
         context: Context,
         config: ColumnConfig,
@@ -850,132 +910,21 @@ object WidgetFactory {
 
         return when (config.widgetType) {
             WidgetType.DIGITAL_CLOCK, WidgetType.FLIP_CLOCK -> {
-                val icon = WeatherIconView(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(context, 40), dp(context, 40))
-                    iconMode = config.weatherIconMode
-                }
-                val temperature = TextView(context).apply {
-                    text = "--°"
-                    textSize = 21f
-                    setTextColor(palette.primaryText)
-                    this.typeface = Typeface.create(typeface, Typeface.BOLD)
-                    maxLines = 1
-                }
-                val location = TextView(context).apply {
-                    text = "Cargando..."
-                    textSize = 13f
-                    setTextColor(palette.secondaryText)
-                    this.typeface = typeface
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                }
-                val weatherText = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(temperature)
-                    addView(location)
-                }
-                val weatherComplication = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(context, 12), dp(context, 6), dp(context, 16), dp(context, 6))
-                    background = GradientDrawable().apply {
-                        setColor(
-                            Color.argb(
-                                48,
-                                Color.red(palette.accent),
-                                Color.green(palette.accent),
-                                Color.blue(palette.accent)
-                            )
-                        )
-                        cornerRadius = dp(context, 12).toFloat()
-                    }
-                    visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
-                    addView(icon)
-                    addView(weatherText, LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginStart = dp(context, 8) })
-                }
-
-                icon.layoutParams = LinearLayout.LayoutParams(
-                    dp(context, 48),
-                    dp(context, 48)
-                )
-                temperature.textSize = 18f
-                val weekdayText = TextView(context).apply {
-                    textSize = 17f
-                    setTextColor(palette.primaryText)
-                    this.typeface = Typeface.create(typeface, Typeface.BOLD)
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                }
-                val monthDateText = TextView(context).apply {
-                    textSize = 14f
-                    setTextColor(palette.secondaryText)
-                    this.typeface = typeface
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                }
-                val datePill = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4))
-                    background = GradientDrawable().apply {
-                        setColor(
-                            Color.argb(
-                                48,
-                                Color.red(palette.accent),
-                                Color.green(palette.accent),
-                                Color.blue(palette.accent)
-                            )
-                        )
-                        cornerRadius = dp(context, 12).toFloat()
-                    }
-                    addView(weekdayText)
-                    addView(monthDateText)
-                }
-                val bottomRow = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER
-                }
-                val halfGap = dp(context, 9)
-                val weatherSlot = FrameLayout(context).apply {
-                    addView(
-                        weatherComplication,
-                        FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT
-                        )
-                    )
-                }
-                bottomRow.addView(
-                    weatherSlot,
-                    LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
-                        marginEnd = halfGap
-                    }
-                )
-                bottomRow.addView(
-                    datePill,
-                    LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
-                        marginStart = halfGap
-                    }
-                )
+                val footer = createClockFooter(context, config, palette, typeface)
 
                 if (config.widgetType == WidgetType.FLIP_CLOCK) {
                     val flipClock = FlipClockView(context, config.darkFlipClock, palette)
                     container.addView(flipClock)
-                    container.addView(bottomRow)
+                    container.addView(footer.root)
                     return WidgetHolder(
-                        container,
-                        icon,
-                        location,
+                        root = container,
+                        weatherIcon = footer.weatherIcon,
+                        weatherStatusText = footer.locationText,
                         widgetType = config.widgetType,
                         flipClock = flipClock,
-                        weatherTemperatureText = temperature,
-                        dateWeekdayText = weekdayText,
-                        dateMonthText = monthDateText
+                        weatherTemperatureText = footer.temperatureText,
+                        dateWeekdayText = footer.weekdayText,
+                        dateMonthText = footer.monthDateText
                     )
                 }
 
@@ -1016,52 +965,40 @@ object WidgetFactory {
                         1f
                     )
                 )
-                container.addView(bottomRow)
+                container.addView(footer.root)
                 WidgetHolder(
-                    container,
-                    icon,
-                    location,
-                    digitalClock,
-                    config.widgetType,
-                    weatherTemperatureText = temperature,
-                    dateWeekdayText = weekdayText,
-                    dateMonthText = monthDateText
+                    root = container,
+                    weatherIcon = footer.weatherIcon,
+                    weatherStatusText = footer.locationText,
+                    clockText = digitalClock,
+                    widgetType = config.widgetType,
+                    weatherTemperatureText = footer.temperatureText,
+                    dateWeekdayText = footer.weekdayText,
+                    dateMonthText = footer.monthDateText
                 )
             }
 
             WidgetType.ANALOG_CLOCK -> {
-                val analogClock = AnalogClockView(
-                    context,
-                    palette,
-                    config.weatherIconMode,
-                    config.showWeatherComplication,
-                    typeface
-                ).apply {
-                    layoutParams = LinearLayout.LayoutParams(
+                val footer = createClockFooter(context, config, palette, typeface)
+                val analogClock = AnalogClockView(context, palette)
+                container.addView(
+                    analogClock,
+                    LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         0,
                         1f
-                    ).apply { weight = 1f }
-                }
-                val dateText = TextView(context).apply {
-                    textSize = 22f
-                    setTextColor(palette.secondaryText)
-                    this.typeface = typeface
-                    gravity = Gravity.CENTER
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        topMargin = (4 * context.resources.displayMetrics.density).toInt()
-                    }
-                }
-                container.addView(analogClock)
-                container.addView(dateText)
+                    )
+                )
+                container.addView(footer.root)
                 WidgetHolder(
-                    container,
+                    root = container,
+                    weatherIcon = footer.weatherIcon,
+                    weatherStatusText = footer.locationText,
                     widgetType = config.widgetType,
                     analogClock = analogClock,
-                    dateText = dateText
+                    weatherTemperatureText = footer.temperatureText,
+                    dateWeekdayText = footer.weekdayText,
+                    dateMonthText = footer.monthDateText
                 )
             }
 
@@ -1196,12 +1133,11 @@ object WidgetFactory {
     fun bindClock(holder: WidgetHolder, now: Date = Date()) {
         val spanish = Locale("es", "ES")
         val fmt = SimpleDateFormat("HH:mm", spanish)
-        val dateFmt = SimpleDateFormat("EEE, d MMM", spanish)
 
         when (holder.widgetType) {
             WidgetType.ANALOG_CLOCK -> {
                 holder.analogClock?.setTime(now)
-                holder.dateText?.text = dateFmt.format(now)
+                bindDatePill(holder, now, spanish)
             }
             WidgetType.FLIP_CLOCK -> {
                 holder.flipClock?.setTime(now)
@@ -1270,7 +1206,6 @@ object WidgetFactory {
         temperatureText: String = "--°",
         locationText: String = caption
     ) {
-        holder.analogClock?.setWeather(weatherCode, caption)
         holder.weatherIcon?.weatherCode = weatherCode
         holder.weatherStatusText?.text = locationText
         holder.weatherTemperatureText?.text = temperatureText
