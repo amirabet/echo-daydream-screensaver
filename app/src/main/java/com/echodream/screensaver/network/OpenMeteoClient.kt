@@ -1,0 +1,123 @@
+package com.echodream.screensaver.network
+
+import android.content.Context
+import com.echodream.screensaver.data.CityConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class DailyForecast(
+    val date: String,
+    val weatherCode: Int,
+    val tempMaxC: Double,
+    val tempMinC: Double
+)
+
+data class WeatherSnapshot(
+    val cityName: String,
+    val temperatureC: Double,
+    val weatherCode: Int,
+    val fetchedAtMs: Long,
+    val daily: List<DailyForecast>
+) {
+    fun ageMs(nowMs: Long = System.currentTimeMillis()): Long = (nowMs - fetchedAtMs).coerceAtLeast(0L)
+    fun isStale24h(nowMs: Long = System.currentTimeMillis()): Boolean = ageMs(nowMs) >= 24 * 60 * 60 * 1000L
+}
+
+sealed class WeatherResult {
+    data class Fresh(val data: WeatherSnapshot) : WeatherResult()
+    data class CachedError(val data: WeatherSnapshot, val stale24h: Boolean) : WeatherResult()
+    data class ErrorNoCache(val message: String) : WeatherResult()
+}
+
+class OpenMeteoClient(private val context: Context) {
+
+    private val cachePrefs = context.getSharedPreferences("echodream_weather_cache", Context.MODE_PRIVATE)
+
+    suspend fun searchCities(query: String): List<CityConfig> = withContext(Dispatchers.IO) {
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=5&language=en&format=json"
+        val json = httpGet(url) ?: return@withContext emptyList()
+        val results = JSONObject(json).optJSONArray("results") ?: return@withContext emptyList()
+        buildList {
+            for (i in 0 until results.length()) {
+                val item = results.getJSONObject(i)
+                val name = item.optString("name")
+                val country = item.optString("country_code")
+                add(
+                    CityConfig(
+                        name = if (country.isNotBlank()) "$name ($country)" else name,
+                        latitude = item.getDouble("latitude"),
+                        longitude = item.getDouble("longitude")
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun fetchWeather(city: CityConfig): WeatherResult = withContext(Dispatchers.IO) {
+        val key = cacheKey(city)
+        val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.latitude}&longitude=${city.longitude}" +
+            "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto"
+        val raw = httpGet(url)
+        if (raw != null) {
+            runCatching {
+                val root = JSONObject(raw)
+                val current = root.getJSONObject("current")
+                val dailyObj = root.getJSONObject("daily")
+                val times = dailyObj.getJSONArray("time")
+                val codes = dailyObj.getJSONArray("weather_code")
+                val maxs = dailyObj.getJSONArray("temperature_2m_max")
+                val mins = dailyObj.getJSONArray("temperature_2m_min")
+                val daily = (0 until minOf(times.length(), 7)).map { i ->
+                    DailyForecast(times.getString(i), codes.getInt(i), maxs.getDouble(i), mins.getDouble(i))
+                }
+                val snapshot = WeatherSnapshot(
+                    cityName = city.name,
+                    temperatureC = current.getDouble("temperature_2m"),
+                    weatherCode = current.getInt("weather_code"),
+                    fetchedAtMs = System.currentTimeMillis(),
+                    daily = daily
+                )
+                cachePrefs.edit().putString(key, serialize(snapshot)).apply()
+                return@withContext WeatherResult.Fresh(snapshot)
+            }
+        }
+
+        val cached = cachePrefs.getString(key, null)?.let { deserialize(it) }
+        if (cached != null) {
+            WeatherResult.CachedError(cached, cached.isStale24h())
+        } else {
+            WeatherResult.ErrorNoCache("Network error: no cached weather")
+        }
+    }
+
+    private fun httpGet(urlString: String): String? = runCatching {
+        val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8_000
+            readTimeout = 8_000
+        }
+        try {
+            if (conn.responseCode in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else null
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
+
+    private fun cacheKey(city: CityConfig) = "w_${city.latitude}_${city.longitude}"
+
+    private fun serialize(s: WeatherSnapshot): String = JSONObject().apply {
+        put("cityName", s.cityName)
+        put("temp", s.temperatureC)
+        put("code", s.weatherCode)
+        put("ts", s.fetchedAtMs)
+    }.toString()
+
+    private fun deserialize(raw: String): WeatherSnapshot? = runCatching {
+        val o = JSONObject(raw)
+        WeatherSnapshot(o.getString("cityName"), o.getDouble("temp"), o.getInt("code"), o.getLong("ts"), emptyList())
+    }.getOrNull()
+}

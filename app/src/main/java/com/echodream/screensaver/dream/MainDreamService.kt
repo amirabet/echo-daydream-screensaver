@@ -1,0 +1,147 @@
+package com.echodream.screensaver.dream
+
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.service.dreams.DreamService
+import android.view.LayoutInflater
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.lifecycleScope
+import com.echodream.screensaver.data.DreamConfig
+import com.echodream.screensaver.data.DreamPreferences
+import com.echodream.screensaver.data.PaletteCatalog
+import com.echodream.screensaver.databinding.DreamMainBinding
+import com.echodream.screensaver.network.OpenMeteoClient
+import com.echodream.screensaver.ui.widgets.WidgetFactory
+import com.echodream.screensaver.ui.widgets.WidgetHolder
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.Date
+import kotlin.math.cos
+import kotlin.math.sin
+
+class MainDreamService : DreamService(), LifecycleOwner {
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+
+    private var binding: DreamMainBinding? = null
+    private lateinit var preferences: DreamPreferences
+    private lateinit var config: DreamConfig
+    private lateinit var weatherClient: OpenMeteoClient
+
+    private var gradientView: GradientBackgroundView? = null
+    private var leftHolder: WidgetHolder? = null
+    private var rightHolder: WidgetHolder? = null
+    private var weatherJob: Job? = null
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var shiftStep = 0
+
+    private val clockRunnable = object : Runnable {
+        override fun run() {
+            val now = Date()
+            leftHolder?.let { WidgetFactory.bindClock(it, now) }
+            rightHolder?.let { WidgetFactory.bindClock(it, now) }
+            handler.postDelayed(this, 1000L)
+        }
+    }
+
+    private val pixelShiftRunnable = object : Runnable {
+        override fun run() {
+            if (!config.enablePixelShift) return
+            val angle = shiftStep * (Math.PI / 6.0)
+            val dx = (cos(angle) * 10f).toFloat()
+            val dy = (sin(angle) * 10f).toFloat()
+            binding?.contentShiftContainer?.animate()
+                ?.translationX(dx)?.translationY(dy)?.setDuration(1200L)?.start()
+            shiftStep = (shiftStep + 1) % 12
+            handler.postDelayed(this, 60_000L)
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+
+        isInteractive = false
+        isFullscreen = true
+
+        preferences = DreamPreferences(this)
+        config = preferences.load()
+        weatherClient = OpenMeteoClient(this)
+
+        val vb = DreamMainBinding.inflate(LayoutInflater.from(this))
+        binding = vb
+        setContentView(vb.root)
+
+        val palette = PaletteCatalog.get(config.paletteId)
+        val bg = GradientBackgroundView(this, palette, config.enableDithering)
+        gradientView = bg
+        vb.backgroundContainer.removeAllViews()
+        vb.backgroundContainer.addView(bg)
+
+        leftHolder = WidgetFactory.create(this, config.leftColumn, palette, config.enableCalendarNavigation).also {
+            vb.leftColumnContainer.removeAllViews()
+            vb.leftColumnContainer.addView(it.root)
+        }
+        rightHolder = WidgetFactory.create(this, config.rightColumn, palette, config.enableCalendarNavigation).also {
+            vb.rightColumnContainer.removeAllViews()
+            vb.rightColumnContainer.addView(it.root)
+        }
+
+        applyImmersiveMode()
+    }
+
+    override fun onDreamingStarted() {
+        super.onDreamingStarted()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        gradientView?.startAnimation()
+        handler.post(clockRunnable)
+        if (config.enablePixelShift) handler.post(pixelShiftRunnable)
+
+        val city = config.city
+        if (config.requiresWeather() && city != null) {
+            weatherJob = lifecycleScope.launch {
+                while (true) {
+                    val result = weatherClient.fetchWeather(city)
+                    leftHolder?.let { WidgetFactory.bindWeather(it, result) }
+                    rightHolder?.let { WidgetFactory.bindWeather(it, result) }
+                    delay(30 * 60 * 1000L)
+                }
+            }
+        }
+    }
+
+    override fun onDreamingStopped() {
+        super.onDreamingStopped()
+        weatherJob?.cancel()
+        handler.removeCallbacksAndMessages(null)
+        gradientView?.stopAnimation()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        binding = null
+    }
+
+    private fun applyImmersiveMode() {
+        val decorView = window?.decorView ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window?.setDecorFitsSystemWindows(false)
+            window?.insetsController?.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+        } else {
+            @Suppress("DEPRECATION")
+            decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        }
+    }
+}

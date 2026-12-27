@@ -1,0 +1,95 @@
+package com.echodream.screensaver.data
+
+import android.content.Context
+import android.content.SharedPreferences
+
+class DreamPreferences(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun load(): DreamConfig {
+        val cityName = prefs.getString(KEY_CITY_NAME, null)
+        val city = if (!cityName.isNullOrBlank()) {
+            CityConfig(
+                name = cityName,
+                latitude = java.lang.Double.longBitsToDouble(prefs.getLong(KEY_CITY_LAT, 0L)),
+                longitude = java.lang.Double.longBitsToDouble(prefs.getLong(KEY_CITY_LON, 0L))
+            )
+        } else null
+
+        return DreamConfig(
+            paletteId = prefs.getInt(KEY_PALETTE_ID, 0).coerceIn(0, 9),
+            leftColumn = loadColumn(PREFIX_LEFT, WidgetType.DIGITAL_CLOCK),
+            rightColumn = loadColumn(PREFIX_RIGHT, WidgetType.CALENDAR),
+            city = city,
+            enableCalendarNavigation = prefs.getBoolean(KEY_CALENDAR_NAV, false),
+            enablePixelShift = prefs.getBoolean(KEY_PIXEL_SHIFT, true),
+            enableDithering = prefs.getBoolean(KEY_DITHERING, true)
+        )
+    }
+
+    fun save(config: DreamConfig) {
+        prefs.edit().apply {
+            putInt(KEY_PALETTE_ID, config.paletteId.coerceIn(0, 9))
+            saveColumn(this, PREFIX_LEFT, config.leftColumn)
+            saveColumn(this, PREFIX_RIGHT, config.rightColumn)
+            if (config.city != null) {
+                putString(KEY_CITY_NAME, config.city.name)
+                putLong(KEY_CITY_LAT, java.lang.Double.doubleToRawLongBits(config.city.latitude))
+                putLong(KEY_CITY_LON, java.lang.Double.doubleToRawLongBits(config.city.longitude))
+            } else {
+                remove(KEY_CITY_NAME)
+                remove(KEY_CITY_LAT)
+                remove(KEY_CITY_LON)
+            }
+            putBoolean(KEY_CALENDAR_NAV, config.enableCalendarNavigation)
+            putBoolean(KEY_PIXEL_SHIFT, config.enablePixelShift)
+            putBoolean(KEY_DITHERING, config.enableDithering)
+            apply()
+        }
+    }
+
+    private fun loadColumn(prefix: String, defaultType: WidgetType): ColumnConfig {
+        val type = runCatching { WidgetType.valueOf(prefs.getString("${prefix}_type", "") ?: "") }
+            .getOrDefault(defaultType)
+        val font = runCatching { FontFamilyOption.valueOf(prefs.getString("${prefix}_font", "") ?: "") }
+            .getOrDefault(FontFamilyOption.SANS_SERIF)
+        val mode = runCatching { WeatherIconMode.valueOf(prefs.getString("${prefix}_icon_mode", "") ?: "") }
+            .getOrDefault(WeatherIconMode.COLOR)
+
+        return ColumnConfig(
+            widgetType = type,
+            fontFamily = font,
+            backgroundColor = if (prefs.contains("${prefix}_bg")) prefs.getInt("${prefix}_bg", 0) else null,
+            backgroundAlphaPercent = prefs.getInt("${prefix}_alpha", 35).coerceIn(0, 100),
+            cornerRadiusDp = prefs.getFloat("${prefix}_radius", 24f),
+            showWeatherComplication = prefs.getBoolean("${prefix}_weather", true),
+            weatherIconMode = mode
+        )
+    }
+
+    private fun saveColumn(editor: SharedPreferences.Editor, prefix: String, col: ColumnConfig) {
+        editor.putString("${prefix}_type", col.widgetType.name)
+        editor.putString("${prefix}_font", col.fontFamily.name)
+        if (col.backgroundColor != null) editor.putInt("${prefix}_bg", col.backgroundColor)
+        else editor.remove("${prefix}_bg")
+        editor.putInt("${prefix}_alpha", col.backgroundAlphaPercent.coerceIn(0, 100))
+        editor.putFloat("${prefix}_radius", col.cornerRadiusDp)
+        editor.putBoolean("${prefix}_weather", col.showWeatherComplication)
+        editor.putString("${prefix}_icon_mode", col.weatherIconMode.name)
+    }
+
+    companion object {
+        private const val PREFS_NAME = "echodream_prefs"
+        private const val KEY_PALETTE_ID = "palette_id"
+        private const val KEY_CITY_NAME = "city_name"
+        private const val KEY_CITY_LAT = "city_lat"
+        private const val KEY_CITY_LON = "city_lon"
+        private const val KEY_CALENDAR_NAV = "calendar_nav"
+        private const val KEY_PIXEL_SHIFT = "pixel_shift"
+        private const val KEY_DITHERING = "dithering"
+        private const val PREFIX_LEFT = "left"
+        private const val PREFIX_RIGHT = "right"
+    }
+}
