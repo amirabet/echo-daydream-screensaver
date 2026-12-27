@@ -1,6 +1,6 @@
-Act as a senior Android developer (Kotlin) specializing in system services (`DreamService`), low-power animations, and clean UI design.
+# Act as a senior Android developer (Kotlin) specializing in system services (`DreamService`), low-power animations, and clean UI design
 
-We are going to build a screensaver using the **Daydream (`DreamService`)** API for **Android 11 / LineageOS**, running on an **Amazon Echo** (permanently connected to power).
+## We are going to build a screensaver using the **Daydream (`DreamService`)** API for **Android 11 / LineageOS**, running on an **Amazon Echo** (permanently connected to power)
 
 ### 1. General & System Behavior
 
