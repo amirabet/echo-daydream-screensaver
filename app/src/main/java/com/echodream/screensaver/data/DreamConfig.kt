@@ -47,6 +47,8 @@ data class DreamConfig(
     val paletteId: Int = 0,
     val leftColumn: ColumnConfig = ColumnConfig(WidgetType.DIGITAL_CLOCK),
     val rightColumn: ColumnConfig = ColumnConfig(WidgetType.CALENDAR),
+    val leftAvailableWidgets: Set<WidgetType> = WidgetType.entries.toSet(),
+    val rightAvailableWidgets: Set<WidgetType> = WidgetType.entries.toSet(),
     val city: CityConfig? = null,
     val enableCalendarNavigation: Boolean = false,
     val enablePixelShift: Boolean = true,

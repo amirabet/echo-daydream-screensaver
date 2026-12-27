@@ -79,6 +79,7 @@ EchoDream settings support:
 
 - Palette selection
 - Independent left and right widget selection
+- Per-widget left/right availability controls for selection and long-press cycling
 - Widget font selection
 - Weather icon color, monochrome, or inverted-monochrome mode
 - City search for weather widgets

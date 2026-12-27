@@ -5,8 +5,11 @@ import android.os.Bundle
 import android.widget.AdapterView
 import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
+import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -29,6 +32,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var prefs: DreamPreferences
     private lateinit var weatherClient: OpenMeteoClient
     private var selectedCity: CityConfig? = null
+    private val widgetAvailabilityChecks = mutableMapOf<WidgetType, Pair<CheckBox, CheckBox>>()
+    private var leftWidgetOptions: List<WidgetType> = WidgetType.entries
+    private var rightWidgetOptions: List<WidgetType> = WidgetType.entries
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +48,7 @@ class SettingsActivity : AppCompatActivity() {
 
         setupSpinners(current)
         bindValues(current)
+        setupWidgetAvailability(current)
         setupFlipClockOptions()
         setupBrightnessControls()
 
@@ -130,13 +137,13 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setupFlipClockOptions() {
-        bindFlipClockOption(binding.spinnerLeftWidget, binding.cbLeftDarkFlip)
-        bindFlipClockOption(binding.spinnerRightWidget, binding.cbRightDarkFlip)
+        bindFlipClockOption(binding.spinnerLeftWidget, binding.cbLeftDarkFlip, isLeft = true)
+        bindFlipClockOption(binding.spinnerRightWidget, binding.cbRightDarkFlip, isLeft = false)
     }
 
-    private fun bindFlipClockOption(spinner: Spinner, option: View) {
+    private fun bindFlipClockOption(spinner: Spinner, option: View, isLeft: Boolean) {
         fun updateVisibility() {
-            val selected = WidgetType.entries.getOrNull(spinner.selectedItemPosition)
+            val selected = selectedWidgetType(isLeft)
             option.visibility = if (selected == WidgetType.FLIP_CLOCK) View.VISIBLE else View.GONE
         }
 
@@ -152,6 +159,93 @@ class SettingsActivity : AppCompatActivity() {
         }
         updateVisibility()
     }
+
+    private fun setupWidgetAvailability(current: DreamConfig) {
+        val container = binding.widgetAvailabilityContainer
+        container.removeAllViews()
+        widgetAvailabilityChecks.clear()
+
+        WidgetType.entries.forEach { widgetType ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val label = TextView(this).apply {
+                text = widgetType.label
+                setTextColor(getColor(android.R.color.white))
+                layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
+            }
+            val left = availabilityCheckBox(widgetType, isLeft = true).apply {
+                isChecked = widgetType in current.leftAvailableWidgets
+            }
+            val right = availabilityCheckBox(widgetType, isLeft = false).apply {
+                isChecked = widgetType in current.rightAvailableWidgets
+            }
+            row.addView(label)
+            row.addView(left)
+            row.addView(right)
+            container.addView(row)
+            widgetAvailabilityChecks[widgetType] = left to right
+        }
+
+        widgetAvailabilityChecks.forEach { (_, checks) ->
+            checks.first.setOnCheckedChangeListener { _, isChecked ->
+                handleAvailabilityChange(checks.first, isChecked, isLeft = true)
+            }
+            checks.second.setOnCheckedChangeListener { _, isChecked ->
+                handleAvailabilityChange(checks.second, isChecked, isLeft = false)
+            }
+        }
+        refreshWidgetOptions(isLeft = true)
+        refreshWidgetOptions(isLeft = false)
+    }
+
+    private fun availabilityCheckBox(widgetType: WidgetType, isLeft: Boolean) =
+        CheckBox(this).apply {
+            contentDescription = "${widgetType.label} available in ${if (isLeft) "left" else "right"} column"
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        }
+
+    private fun handleAvailabilityChange(checkBox: CheckBox, isChecked: Boolean, isLeft: Boolean) {
+        if (!isChecked && availableWidgets(isLeft).isEmpty()) {
+            checkBox.isChecked = true
+            Toast.makeText(this, "Keep at least one widget enabled for each column", Toast.LENGTH_SHORT).show()
+            return
+        }
+        refreshWidgetOptions(isLeft)
+    }
+
+    private fun refreshWidgetOptions(isLeft: Boolean) {
+        val spinner = if (isLeft) binding.spinnerLeftWidget else binding.spinnerRightWidget
+        val previousSelection = selectedWidgetType(isLeft)
+        val options = availableWidgets(isLeft).toList()
+        if (options.isEmpty()) return
+
+        val selection = previousSelection?.takeIf { it in options } ?: options.first()
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            options.map { it.label }
+        ).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        if (isLeft) leftWidgetOptions = options else rightWidgetOptions = options
+        spinner.adapter = adapter
+        spinner.setSelection(options.indexOf(selection))
+    }
+
+    private fun selectedWidgetType(isLeft: Boolean): WidgetType? {
+        val spinner = if (isLeft) binding.spinnerLeftWidget else binding.spinnerRightWidget
+        val options = if (isLeft) leftWidgetOptions else rightWidgetOptions
+        return options.getOrNull(spinner.selectedItemPosition)
+    }
+
+    private fun availableWidgets(isLeft: Boolean): Set<WidgetType> =
+        widgetAvailabilityChecks.mapNotNull { (widgetType, checks) ->
+            if ((if (isLeft) checks.first else checks.second).isChecked) widgetType else null
+        }.toSet()
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun setupBrightnessControls() {
         binding.seekDayBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -171,22 +265,25 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun saveConfig(): Boolean {
-        val leftType = WidgetType.entries[binding.spinnerLeftWidget.selectedItemPosition]
-        val rightType = WidgetType.entries[binding.spinnerRightWidget.selectedItemPosition]
+        val previous = prefs.load()
+        val leftType = selectedWidgetType(isLeft = true) ?: return false
+        val rightType = selectedWidgetType(isLeft = false) ?: return false
         val config = DreamConfig(
             paletteId = binding.spinnerPalette.selectedItemPosition,
-            leftColumn = prefs.load().leftColumn.copy(
+            leftColumn = previous.leftColumn.copy(
                 widgetType = leftType,
                 fontFamily = FontFamilyOption.entries[binding.spinnerLeftFont.selectedItemPosition],
                 weatherIconMode = WeatherIconMode.entries[binding.spinnerLeftIconMode.selectedItemPosition],
                 darkFlipClock = binding.cbLeftDarkFlip.isChecked
             ),
-            rightColumn = prefs.load().rightColumn.copy(
+            rightColumn = previous.rightColumn.copy(
                 widgetType = rightType,
                 fontFamily = FontFamilyOption.entries[binding.spinnerRightFont.selectedItemPosition],
                 weatherIconMode = WeatherIconMode.entries[binding.spinnerRightIconMode.selectedItemPosition],
                 darkFlipClock = binding.cbRightDarkFlip.isChecked
             ),
+            leftAvailableWidgets = availableWidgets(isLeft = true),
+            rightAvailableWidgets = availableWidgets(isLeft = false),
             city = selectedCity,
             enableCalendarNavigation = binding.cbCalendarNav.isChecked,
             enablePixelShift = binding.cbPixelShift.isChecked,

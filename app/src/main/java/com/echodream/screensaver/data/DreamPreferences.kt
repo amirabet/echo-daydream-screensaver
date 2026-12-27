@@ -22,6 +22,8 @@ class DreamPreferences(context: Context) {
             paletteId = prefs.getInt(KEY_PALETTE_ID, 0).coerceIn(0, 9),
             leftColumn = loadColumn(PREFIX_LEFT, WidgetType.DIGITAL_CLOCK),
             rightColumn = loadColumn(PREFIX_RIGHT, WidgetType.CALENDAR),
+            leftAvailableWidgets = loadAvailableWidgets(KEY_LEFT_AVAILABLE_WIDGETS),
+            rightAvailableWidgets = loadAvailableWidgets(KEY_RIGHT_AVAILABLE_WIDGETS),
             city = city,
             enableCalendarNavigation = prefs.getBoolean(KEY_CALENDAR_NAV, false),
             enablePixelShift = prefs.getBoolean(KEY_PIXEL_SHIFT, true),
@@ -36,6 +38,8 @@ class DreamPreferences(context: Context) {
             putInt(KEY_PALETTE_ID, config.paletteId.coerceIn(0, 9))
             saveColumn(this, PREFIX_LEFT, config.leftColumn)
             saveColumn(this, PREFIX_RIGHT, config.rightColumn)
+            putStringSet(KEY_LEFT_AVAILABLE_WIDGETS, config.leftAvailableWidgets.mapTo(mutableSetOf()) { it.name })
+            putStringSet(KEY_RIGHT_AVAILABLE_WIDGETS, config.rightAvailableWidgets.mapTo(mutableSetOf()) { it.name })
             if (config.city != null) {
                 putString(KEY_CITY_NAME, config.city.name)
                 putLong(KEY_CITY_LAT, java.lang.Double.doubleToRawLongBits(config.city.latitude))
@@ -86,6 +90,14 @@ class DreamPreferences(context: Context) {
         editor.putBoolean("${prefix}_dark_flip", col.darkFlipClock)
     }
 
+    private fun loadAvailableWidgets(key: String): Set<WidgetType> {
+        val savedNames = prefs.getStringSet(key, null) ?: return WidgetType.entries.toSet()
+        val savedTypes = savedNames.mapNotNull { name ->
+            runCatching { WidgetType.valueOf(name) }.getOrNull()
+        }.toSet()
+        return savedTypes.ifEmpty { WidgetType.entries.toSet() }
+    }
+
     companion object {
         private const val PREFS_NAME = "echodream_prefs"
         private const val KEY_PALETTE_ID = "palette_id"
@@ -97,6 +109,8 @@ class DreamPreferences(context: Context) {
         private const val KEY_DITHERING = "dithering"
         private const val KEY_DAY_BRIGHTNESS = "day_brightness"
         private const val KEY_NIGHT_BRIGHTNESS = "night_brightness"
+        private const val KEY_LEFT_AVAILABLE_WIDGETS = "left_available_widgets"
+        private const val KEY_RIGHT_AVAILABLE_WIDGETS = "right_available_widgets"
         private const val PREFIX_LEFT = "left"
         private const val PREFIX_RIGHT = "right"
     }

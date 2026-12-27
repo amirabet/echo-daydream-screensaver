@@ -154,7 +154,12 @@ class PreviewActivity : AppCompatActivity() {
 
     private fun cycleWidget(isLeft: Boolean) {
         val currentColumn = if (isLeft) config.leftColumn else config.rightColumn
-        val nextType = WidgetFactory.nextWidgetType(currentColumn.widgetType, config.city != null)
+        val allowedWidgets = if (isLeft) config.leftAvailableWidgets else config.rightAvailableWidgets
+        val nextType = WidgetFactory.nextWidgetType(
+            currentColumn.widgetType,
+            config.city != null,
+            allowedWidgets
+        )
         val nextColumn = currentColumn.copy(widgetType = nextType)
         config = if (isLeft) config.copy(leftColumn = nextColumn) else config.copy(rightColumn = nextColumn)
         preferences.save(config)

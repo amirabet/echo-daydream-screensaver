@@ -8,6 +8,7 @@
 - Added an animated checkerboard pixel-dimming overlay that alternates every minute when pixel dithering is enabled.
 - Enlarged the analog clock, matched its dial to the selected palette, moved the date below the dial, and placed current weather inside the face.
 - Restyled digital and flip-clock weather complications as compact icon/temperature/city pills.
+- Added per-widget left/right column availability controls; unavailable widgets are omitted from selection and long-press cycling.
 
 ## 0.0.2 - 2026-12-27
 

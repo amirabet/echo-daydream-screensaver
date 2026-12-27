@@ -667,7 +667,11 @@ class WeeklyForecastView(
 
 object WidgetFactory {
 
-    fun nextWidgetType(current: WidgetType, hasCity: Boolean): WidgetType {
+    fun nextWidgetType(
+        current: WidgetType,
+        hasCity: Boolean,
+        allowedWidgetTypes: Set<WidgetType> = WidgetType.entries.toSet()
+    ): WidgetType {
         val types = listOf(
             WidgetType.DIGITAL_CLOCK,
             WidgetType.ANALOG_CLOCK,
@@ -676,8 +680,10 @@ object WidgetFactory {
             WidgetType.CURRENT_WEATHER,
             WidgetType.WEEKLY_WEATHER
         ).filter {
-            hasCity || (it != WidgetType.CURRENT_WEATHER && it != WidgetType.WEEKLY_WEATHER)
+            it in allowedWidgetTypes &&
+                (hasCity || (it != WidgetType.CURRENT_WEATHER && it != WidgetType.WEEKLY_WEATHER))
         }
+        if (types.isEmpty()) return current
         val currentIndex = types.indexOf(current)
         return types[(currentIndex + 1) % types.size]
     }
