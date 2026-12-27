@@ -2,14 +2,68 @@ package com.echodream.screensaver.ui.icons
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.Drawable
+import android.widget.ImageView
 import android.view.View
 import com.echodream.screensaver.data.WeatherIconMode
 import com.echodream.screensaver.R
 import java.util.Calendar
+
+object WeatherIconFilterHelper {
+    private val monochromeFilter by lazy {
+        val matrix = ColorMatrix().apply {
+            setSaturation(0f)
+            val contrast = 1.25f
+            val translate = (-0.5f * contrast + 0.5f) * 255f
+            postConcat(
+                ColorMatrix(
+                    floatArrayOf(
+                        contrast, 0f, 0f, 0f, translate,
+                        0f, contrast, 0f, 0f, translate,
+                        0f, 0f, contrast, 0f, translate,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+            )
+        }
+        ColorMatrixColorFilter(matrix)
+    }
+
+    private val monochromeInvertedFilter by lazy {
+        val matrix = ColorMatrix().apply {
+            setSaturation(0f)
+            postConcat(
+                ColorMatrix(
+                    floatArrayOf(
+                        -1f, 0f, 0f, 0f, 255f,
+                        0f, -1f, 0f, 0f, 255f,
+                        0f, 0f, -1f, 0f, 255f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+            )
+        }
+        ColorMatrixColorFilter(matrix)
+    }
+
+    fun filterFor(mode: WeatherIconMode): ColorMatrixColorFilter? = when (mode) {
+        WeatherIconMode.COLOR -> null
+        WeatherIconMode.MONOCHROME -> monochromeFilter
+        WeatherIconMode.MONOCHROME_INVERTED -> monochromeInvertedFilter
+    }
+
+    fun applyToDrawable(drawable: Drawable, mode: WeatherIconMode): Drawable {
+        val target = drawable.mutate()
+        target.colorFilter = filterFor(mode)
+        return target
+    }
+
+    fun applyToImageView(imageView: ImageView, mode: WeatherIconMode) {
+        imageView.colorFilter = filterFor(mode)
+    }
+}
 
 class WeatherIconView(context: Context) : View(context) {
     var weatherCode: Int = 0
@@ -31,11 +85,7 @@ class WeatherIconView(context: Context) : View(context) {
             cachedResourceId = resourceId
         }
         val drawable = drawableCache ?: return
-        drawable.colorFilter = when (iconMode) {
-            WeatherIconMode.COLOR -> null
-            WeatherIconMode.MONOCHROME -> PorterDuffColorFilter(Color.BLACK, PorterDuff.Mode.SRC_IN)
-            WeatherIconMode.MONOCHROME_INVERTED -> PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
-        }
+        WeatherIconFilterHelper.applyToDrawable(drawable, iconMode)
         val left = ((width - size) / 2f).toInt()
         val top = ((height - size) / 2f).toInt()
         drawable.setBounds(left, top, left + size.toInt(), top + size.toInt())
