@@ -5,6 +5,9 @@
 - Matched the flip, digital, and analog clock top positions with a shared inset.
 - Changed flip-clock digits to use the selected palette accent color, matching widget titles.
 - Increased flip-clock card translucency while retaining theme-specific surfaces and borders.
+- Darkened light-mode flip digits with a palette-tinted accent and raised the cards to align their top inset with the footer pills' bottom inset.
+- Raised the analog dial to the widget's inner top edge and added a small accent-colored digital time inside the sphere.
+- Raised the digital clock to the widget's inner top edge and tinted its digits with the darkened palette accent.
 - Cached weather results for 10 minutes and kept the weather refresh loop running across widget changes.
 - Retried failed weather refreshes with exponential backoff from 1 minute to a 10-minute maximum.
 - Restored system brightness on calendar navigation and widget changes, dimming after two minutes using configurable day (default 50%, 07:00-20:59) or night (default 10%, 21:00-06:59) brightness.

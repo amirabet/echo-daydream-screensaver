@@ -62,16 +62,31 @@ private fun TextView.applyWidgetTitleStyle(palette: DreamPalette, typeface: Type
 private fun colorWithAlpha(color: Int, alpha: Int): Int =
     Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
+private fun blendColors(color: Int, background: Int, amount: Float): Int {
+    val foregroundWeight = 1f - amount
+    return Color.rgb(
+        (Color.red(color) * foregroundWeight + Color.red(background) * amount).toInt(),
+        (Color.green(color) * foregroundWeight + Color.green(background) * amount).toInt(),
+        (Color.blue(color) * foregroundWeight + Color.blue(background) * amount).toInt()
+    )
+}
+
 class AnalogClockView(context: Context, private val palette: DreamPalette) : View(context) {
     private var hour = 12
+    private var hourOfDay = 0
     private var minute = 0
     private var second = 0
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val digitalTimePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    }
 
     fun setTime(now: Date) {
         val calendar = Calendar.getInstance(Locale.US)
         calendar.time = now
         hour = calendar.get(Calendar.HOUR)
+        hourOfDay = calendar.get(Calendar.HOUR_OF_DAY)
         minute = calendar.get(Calendar.MINUTE)
         second = calendar.get(Calendar.SECOND)
         invalidate()
@@ -81,12 +96,11 @@ class AnalogClockView(context: Context, private val palette: DreamPalette) : Vie
         super.onDraw(canvas)
         val cx = width / 2f
         val density = resources.displayMetrics.density
-        val topInset = density * CLOCK_TOP_INSET_DP
         val radius = minOf(
             width * 0.42f,
-            (height - topInset).coerceAtLeast(1f) * 0.46f
+            height.toFloat().coerceAtLeast(1f) * 0.46f
         )
-        val cy = topInset + radius
+        val cy = radius
 
         paint.style = Paint.Style.FILL
         paint.color = colorWithAlpha(palette.accent, 48)
@@ -116,6 +130,17 @@ class AnalogClockView(context: Context, private val palette: DreamPalette) : Vie
         canvas.drawCircle(cx, cy, density * 8f, paint)
         paint.color = palette.primaryText
         canvas.drawCircle(cx, cy, density * 3f, paint)
+
+        digitalTimePaint.color = palette.accent
+        digitalTimePaint.textSize = minOf(radius * 0.2f, density * 20f)
+        val timeCenterY = cy - radius * 0.35f
+        val timeBaseline = timeCenterY - (digitalTimePaint.ascent() + digitalTimePaint.descent()) / 2f
+        canvas.drawText(
+            String.format(Locale.US, "%02d:%02d", hourOfDay, minute),
+            cx,
+            timeBaseline,
+            digitalTimePaint
+        )
     }
 
     private fun drawHand(
@@ -154,7 +179,7 @@ class FlipClockView(
         )
     }
     private val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.accent
+        color = if (darkStyle) palette.accent else blendColors(palette.accent, palette.defaultCardBg, 0.4f)
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     }
@@ -217,7 +242,7 @@ class FlipClockView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val density = resources.displayMetrics.density
-        val top = density * CLOCK_TOP_INSET_DP
+        val top = 0f
         val gap = density * 18f
         val cardHeight = minOf(
             height * 0.84f,
@@ -955,7 +980,7 @@ object WidgetFactory {
                 val digitalClock = TextView(context).apply {
                     text = "00:00"
                     textSize = 96f
-                    setTextColor(palette.primaryText)
+                    setTextColor(blendColors(palette.accent, palette.defaultCardBg, 0.4f))
                     this.typeface = typeface
                     gravity = Gravity.CENTER
                     maxLines = 1
@@ -979,7 +1004,7 @@ object WidgetFactory {
                         FrameLayout.LayoutParams.WRAP_CONTENT,
                         FrameLayout.LayoutParams.WRAP_CONTENT,
                         Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                        ).apply { topMargin = dp(context, CLOCK_TOP_INSET_DP) }
+                    )
                 )
                 container.addView(
                     digitalClockArea,
