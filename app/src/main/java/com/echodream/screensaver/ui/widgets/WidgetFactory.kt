@@ -17,6 +17,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
+import android.widget.FrameLayout
 import com.echodream.screensaver.data.ColumnConfig
 import com.echodream.screensaver.data.DreamPalette
 import com.echodream.screensaver.data.FontFamilyOption
@@ -42,7 +43,9 @@ class WidgetHolder(
     val calendarGrid: CalendarGridView? = null,
     val dateText: TextView? = null,
     val weeklyForecast: WeeklyForecastView? = null,
-    val weatherTemperatureText: TextView? = null
+    val weatherTemperatureText: TextView? = null,
+    val dateWeekdayText: TextView? = null,
+    val dateMonthText: TextView? = null
 )
 
 private fun TextView.applyWidgetTitleStyle(palette: DreamPalette, typeface: Typeface) {
@@ -54,6 +57,9 @@ private fun TextView.applyWidgetTitleStyle(palette: DreamPalette, typeface: Type
     maxLines = 1
     ellipsize = TextUtils.TruncateAt.END
 }
+
+private fun colorWithAlpha(color: Int, alpha: Int): Int =
+    Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
 class AnalogClockView(
     context: Context,
@@ -184,22 +190,32 @@ class AnalogClockView(
     }
 }
 
-class FlipClockView(context: Context, private val darkStyle: Boolean) : View(context) {
+class FlipClockView(
+    context: Context,
+    private val darkStyle: Boolean,
+    private val palette: DreamPalette
+) : View(context) {
     private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (darkStyle) Color.rgb(31, 34, 40) else Color.rgb(250, 247, 240)
+        color = colorWithAlpha(
+            if (darkStyle) palette.defaultCardBg else palette.primaryText,
+            if (darkStyle) 224 else 232
+        )
     }
     private val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (darkStyle) Color.WHITE else Color.BLACK
+        color = if (darkStyle) palette.primaryText else palette.defaultCardBg
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     }
     private val seamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (darkStyle) Color.rgb(8, 10, 13) else Color.rgb(16, 62, 52)
+        color = colorWithAlpha(
+            if (darkStyle) Color.BLACK else palette.defaultCardBg,
+            if (darkStyle) 150 else 90
+        )
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.SQUARE
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (darkStyle) Color.rgb(57, 62, 70) else Color.rgb(218, 212, 202)
+        color = colorWithAlpha(palette.accent, if (darkStyle) 150 else 125)
         style = Paint.Style.STROKE
     }
     private var hourText = "00"
@@ -296,7 +312,10 @@ class FlipClockView(context: Context, private val darkStyle: Boolean) : View(con
         canvas.drawLine(left, centerY, right, centerY, seamPaint)
         seamPaint.color = Color.argb(45, 0, 0, 0)
         canvas.drawLine(left, centerY + seamPaint.strokeWidth, right, centerY + seamPaint.strokeWidth, seamPaint)
-        seamPaint.color = if (darkStyle) Color.rgb(8, 10, 13) else Color.rgb(16, 62, 52)
+        seamPaint.color = colorWithAlpha(
+            if (darkStyle) Color.BLACK else palette.defaultCardBg,
+            if (darkStyle) 150 else 90
+        )
     }
 
     private fun drawFlippingTop(
@@ -880,24 +899,82 @@ object WidgetFactory {
                 }
 
                 if (config.widgetType == WidgetType.FLIP_CLOCK) {
-                    val flipClock = FlipClockView(context, config.darkFlipClock)
-                    val dateText = TextView(context).apply {
-                        textSize = 20f
+                    icon.layoutParams = LinearLayout.LayoutParams(
+                        dp(context, 48),
+                        dp(context, 48)
+                    )
+                    temperature.textSize = 18f
+                    val flipClock = FlipClockView(context, config.darkFlipClock, palette)
+                    val weekdayText = TextView(context).apply {
+                        textSize = 17f
+                        setTextColor(palette.primaryText)
+                        this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    }
+                    val monthDateText = TextView(context).apply {
+                        textSize = 14f
                         setTextColor(palette.secondaryText)
                         this.typeface = typeface
                         gravity = Gravity.CENTER
+                        maxLines = 1
                     }
+                    val datePill = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4))
+                        background = GradientDrawable().apply {
+                            setColor(
+                                Color.argb(
+                                    48,
+                                    Color.red(palette.accent),
+                                    Color.green(palette.accent),
+                                    Color.blue(palette.accent)
+                                )
+                            )
+                            cornerRadius = dp(context, 12).toFloat()
+                        }
+                        addView(weekdayText)
+                        addView(monthDateText)
+                    }
+                    val bottomRow = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER
+                    }
+                    val halfGap = dp(context, 9)
+                    val weatherSlot = FrameLayout(context).apply {
+                        addView(
+                            weatherComplication,
+                            FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT
+                            )
+                        )
+                    }
+                    bottomRow.addView(
+                        weatherSlot,
+                        LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
+                            marginEnd = halfGap
+                        }
+                    )
+                    bottomRow.addView(
+                        datePill,
+                        LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
+                            marginStart = halfGap
+                        }
+                    )
                     container.addView(flipClock)
-                    container.addView(dateText)
-                    container.addView(weatherComplication)
+                    container.addView(bottomRow)
                     return WidgetHolder(
                         container,
                         icon,
                         location,
                         widgetType = config.widgetType,
                         flipClock = flipClock,
-                        dateText = dateText,
-                        weatherTemperatureText = temperature
+                        weatherTemperatureText = temperature,
+                        dateWeekdayText = weekdayText,
+                        dateMonthText = monthDateText
                     )
                 }
 
@@ -1104,7 +1181,10 @@ object WidgetFactory {
             }
             WidgetType.FLIP_CLOCK -> {
                 holder.flipClock?.setTime(now)
-                holder.dateText?.text = dateFmt.format(now)
+                holder.dateWeekdayText?.text = SimpleDateFormat("EEEE", spanish)
+                    .format(now)
+                    .replaceFirstChar { it.titlecase(spanish) }
+                holder.dateMonthText?.text = SimpleDateFormat("d MMM", spanish).format(now)
             }
             WidgetType.DIGITAL_CLOCK -> {
                 holder.clockText?.text = fmt.format(now)
