@@ -62,7 +62,8 @@ data class DreamConfig(
             it.widgetType == WidgetType.CURRENT_WEATHER ||
                 it.widgetType == WidgetType.WEEKLY_WEATHER ||
                 (it.widgetType == WidgetType.ANALOG_CLOCK && it.showWeatherComplication) ||
-                (it.widgetType == WidgetType.DIGITAL_CLOCK && it.showWeatherComplication)
+                ((it.widgetType == WidgetType.DIGITAL_CLOCK || it.widgetType == WidgetType.FLIP_CLOCK) &&
+                    it.showWeatherComplication)
         }
     }
 }

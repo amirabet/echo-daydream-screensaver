@@ -3,6 +3,8 @@ package com.echodream.screensaver.network
 import android.content.Context
 import com.echodream.screensaver.data.CityConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -35,6 +37,9 @@ data class WeatherSnapshot(
 }
 
 sealed class WeatherResult {
+    val requiresRetry: Boolean
+        get() = this is CachedError || this is ErrorNoCache
+
     data class Fresh(val data: WeatherSnapshot) : WeatherResult()
     data class CachedError(val data: WeatherSnapshot, val stale24h: Boolean) : WeatherResult()
     data class ErrorNoCache(val message: String) : WeatherResult()
@@ -42,7 +47,8 @@ sealed class WeatherResult {
 
 class OpenMeteoClient(private val context: Context) {
 
-    private val cachePrefs = context.getSharedPreferences("echodream_weather_cache", Context.MODE_PRIVATE)
+    private val cachePrefs = context.applicationContext
+        .getSharedPreferences("echodream_weather_cache", Context.MODE_PRIVATE)
 
     suspend fun searchCities(query: String): List<CityConfig> = withContext(Dispatchers.IO) {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
@@ -67,60 +73,68 @@ class OpenMeteoClient(private val context: Context) {
 
     suspend fun fetchWeather(city: CityConfig): WeatherResult = withContext(Dispatchers.IO) {
         val key = cacheKey(city)
-        val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.latitude}&longitude=${city.longitude}" +
-            "&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code" +
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto"
-        val raw = httpGet(url)
-        if (raw != null) {
-            runCatching {
-                val root = JSONObject(raw)
-                val current = root.getJSONObject("current")
-                val dailyObj = root.getJSONObject("daily")
-                val times = dailyObj.getJSONArray("time")
-                val codes = dailyObj.getJSONArray("weather_code")
-                val maxs = dailyObj.getJSONArray("temperature_2m_max")
-                val mins = dailyObj.getJSONArray("temperature_2m_min")
-                val daily = (0 until minOf(times.length(), 7)).map { i ->
-                    DailyForecast(times.getString(i), codes.getInt(i), maxs.getDouble(i), mins.getDouble(i))
-                }
-                val hourly = root.optJSONObject("hourly")?.let { hourlyObject ->
-                    val hourlyTimes = hourlyObject.optJSONArray("time")
-                    val hourlyCodes = hourlyObject.optJSONArray("weather_code")
-                    val hourlyTemps = hourlyObject.optJSONArray("temperature_2m")
-                    if (hourlyTimes == null || hourlyCodes == null || hourlyTemps == null) {
-                        emptyList()
-                    } else {
-                        val hourlyCount = minOf(hourlyTimes.length(), hourlyCodes.length(), hourlyTemps.length())
-                        val currentTime = current.optString("time")
-                        val firstUpcomingHour = (0 until hourlyCount)
-                            .firstOrNull { hourlyTimes.getString(it) > currentTime } ?: hourlyCount
-                        (firstUpcomingHour until minOf(firstUpcomingHour + 5, hourlyCount)).map { i ->
-                            HourlyForecast(
-                                hourlyTimes.getString(i),
-                                hourlyCodes.getInt(i),
-                                hourlyTemps.getDouble(i)
-                            )
-                        }
-                    }
-                }.orEmpty()
-                val snapshot = WeatherSnapshot(
-                    cityName = city.name,
-                    temperatureC = current.getDouble("temperature_2m"),
-                    weatherCode = current.getInt("weather_code"),
-                    fetchedAtMs = System.currentTimeMillis(),
-                    daily = daily,
-                    hourly = hourly
-                )
-                cachePrefs.edit().putString(key, serialize(snapshot)).apply()
-                return@withContext WeatherResult.Fresh(snapshot)
+        fetchMutex.withLock {
+            val cached = cachePrefs.getString(key, null)?.let { deserialize(it) }
+            if (cached != null && cached.ageMs() < FRESH_CACHE_TTL_MS) {
+                return@withLock WeatherResult.Fresh(cached)
             }
-        }
 
-        val cached = cachePrefs.getString(key, null)?.let { deserialize(it) }
-        if (cached != null) {
-            WeatherResult.CachedError(cached, cached.isStale24h())
-        } else {
-            WeatherResult.ErrorNoCache("Network error: no cached weather")
+            val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.latitude}&longitude=${city.longitude}" +
+                "&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto"
+            val raw = httpGet(url)
+            val snapshot = raw?.let { response ->
+                runCatching {
+                    val root = JSONObject(response)
+                    val current = root.getJSONObject("current")
+                    val dailyObj = root.getJSONObject("daily")
+                    val times = dailyObj.getJSONArray("time")
+                    val codes = dailyObj.getJSONArray("weather_code")
+                    val maxs = dailyObj.getJSONArray("temperature_2m_max")
+                    val mins = dailyObj.getJSONArray("temperature_2m_min")
+                    val daily = (0 until minOf(times.length(), 7)).map { i ->
+                        DailyForecast(times.getString(i), codes.getInt(i), maxs.getDouble(i), mins.getDouble(i))
+                    }
+                    val hourly = root.optJSONObject("hourly")?.let { hourlyObject ->
+                        val hourlyTimes = hourlyObject.optJSONArray("time")
+                        val hourlyCodes = hourlyObject.optJSONArray("weather_code")
+                        val hourlyTemps = hourlyObject.optJSONArray("temperature_2m")
+                        if (hourlyTimes == null || hourlyCodes == null || hourlyTemps == null) {
+                            emptyList()
+                        } else {
+                            val hourlyCount = minOf(hourlyTimes.length(), hourlyCodes.length(), hourlyTemps.length())
+                            val currentTime = current.optString("time")
+                            val firstUpcomingHour = (0 until hourlyCount)
+                                .firstOrNull { hourlyTimes.getString(it) > currentTime } ?: hourlyCount
+                            (firstUpcomingHour until minOf(firstUpcomingHour + 5, hourlyCount)).map { i ->
+                                HourlyForecast(
+                                    hourlyTimes.getString(i),
+                                    hourlyCodes.getInt(i),
+                                    hourlyTemps.getDouble(i)
+                                )
+                            }
+                        }
+                    }.orEmpty()
+                    WeatherSnapshot(
+                        cityName = city.name,
+                        temperatureC = current.getDouble("temperature_2m"),
+                        weatherCode = current.getInt("weather_code"),
+                        fetchedAtMs = System.currentTimeMillis(),
+                        daily = daily,
+                        hourly = hourly
+                    )
+                }.getOrNull()
+            }
+            if (snapshot != null) {
+                cachePrefs.edit().putString(key, serialize(snapshot)).apply()
+                return@withLock WeatherResult.Fresh(snapshot)
+            }
+
+            if (cached != null) {
+                WeatherResult.CachedError(cached, cached.isStale24h())
+            } else {
+                WeatherResult.ErrorNoCache("Network error: no cached weather")
+            }
         }
     }
 
@@ -137,6 +151,14 @@ class OpenMeteoClient(private val context: Context) {
     }.getOrNull()
 
     private fun cacheKey(city: CityConfig) = "w_${city.latitude}_${city.longitude}"
+
+    companion object {
+        const val FRESH_CACHE_TTL_MS = 10 * 60 * 1000L
+        const val REFRESH_INTERVAL_MS = FRESH_CACHE_TTL_MS
+        const val INITIAL_RETRY_DELAY_MS = 60 * 1000L
+        const val MAX_RETRY_DELAY_MS = 10 * 60 * 1000L
+        private val fetchMutex = Mutex()
+    }
 
     private fun serialize(s: WeatherSnapshot): String = JSONObject().apply {
         put("cityName", s.cityName)

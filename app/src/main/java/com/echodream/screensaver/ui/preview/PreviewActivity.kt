@@ -16,6 +16,7 @@ import com.echodream.screensaver.databinding.DreamMainBinding
 import com.echodream.screensaver.dream.GradientBackgroundView
 import com.echodream.screensaver.dream.PixelBurnInOverlay
 import com.echodream.screensaver.network.OpenMeteoClient
+import com.echodream.screensaver.network.WeatherResult
 import com.echodream.screensaver.ui.widgets.WidgetFactory
 import com.echodream.screensaver.ui.widgets.WidgetHolder
 import kotlinx.coroutines.Job
@@ -33,6 +34,7 @@ class PreviewActivity : AppCompatActivity() {
     private var leftHolder: WidgetHolder? = null
     private var rightHolder: WidgetHolder? = null
     private var weatherJob: Job? = null
+    private var latestWeatherResult: WeatherResult? = null
     private val handler = Handler(Looper.getMainLooper())
     private var lowBrightness = false
     private var dayBrightnessPercent = 50
@@ -104,6 +106,7 @@ class PreviewActivity : AppCompatActivity() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         weatherJob?.cancel()
+        weatherJob = null
         gradientView?.stopAnimation()
         burnInOverlay?.stopPattern()
         setBrightness(dayBrightnessPercent)
@@ -150,6 +153,7 @@ class PreviewActivity : AppCompatActivity() {
         container.removeAllViews()
         container.addView(holder.root)
         if (isLeft) leftHolder = holder else rightHolder = holder
+        latestWeatherResult?.let { WidgetFactory.bindWeather(holder, it) }
     }
 
     private fun cycleWidget(isLeft: Boolean) {
@@ -168,15 +172,31 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun startWeatherUpdates() {
-        weatherJob?.cancel()
-        val city = config.city ?: return
-        if (!config.requiresWeather()) return
+        val city = config.city
+        if (city == null || !config.requiresWeather()) {
+            weatherJob?.cancel()
+            weatherJob = null
+            latestWeatherResult = null
+            return
+        }
+        if (weatherJob?.isActive == true) return
         weatherJob = lifecycleScope.launch {
+            var retryDelayMs = OpenMeteoClient.INITIAL_RETRY_DELAY_MS
             while (true) {
                 val result = weatherClient.fetchWeather(city)
+                latestWeatherResult = result
                 leftHolder?.let { WidgetFactory.bindWeather(it, result) }
                 rightHolder?.let { WidgetFactory.bindWeather(it, result) }
-                delay(30 * 60 * 1_000L)
+                val waitMs = if (result.requiresRetry) {
+                    retryDelayMs.also {
+                        retryDelayMs = (retryDelayMs * 2)
+                            .coerceAtMost(OpenMeteoClient.MAX_RETRY_DELAY_MS)
+                    }
+                } else {
+                    retryDelayMs = OpenMeteoClient.INITIAL_RETRY_DELAY_MS
+                    OpenMeteoClient.REFRESH_INTERVAL_MS
+                }
+                delay(waitMs)
             }
         }
     }

@@ -4,6 +4,8 @@
 
 - Matched the flip, digital, and analog clock top positions with a shared inset.
 - Changed flip-clock digits to use the selected palette accent color, matching widget titles.
+- Cached weather results for 10 minutes and kept the weather refresh loop running across widget changes.
+- Retried failed weather refreshes with exponential backoff from 1 minute to a 10-minute maximum.
 
 ## 0.1.0 - 2026-12-27
 
