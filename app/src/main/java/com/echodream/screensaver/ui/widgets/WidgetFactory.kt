@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
@@ -773,8 +774,20 @@ object WidgetFactory {
         return types[(currentIndex + 1) % types.size]
     }
 
-    fun setLongPressListener(holder: WidgetHolder, onLongPress: () -> Unit) {
+    fun setLongPressListener(
+        holder: WidgetHolder,
+        onShortTap: () -> Unit,
+        onLongPress: () -> Unit,
+        onUserInteraction: () -> Unit
+    ) {
         fun attach(view: View) {
+            view.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) onUserInteraction()
+                false
+            }
+            if (!view.isClickable) {
+                view.setOnClickListener { onShortTap() }
+            }
             view.setOnLongClickListener {
                 onLongPress()
                 true
@@ -899,7 +912,8 @@ object WidgetFactory {
         context: Context,
         config: ColumnConfig,
         palette: DreamPalette,
-        enableCalendarNav: Boolean
+        enableCalendarNav: Boolean,
+        onCalendarNavigation: () -> Unit = {}
     ): WidgetHolder {
         val alpha = ((config.backgroundAlphaPercent.coerceIn(0, 100) / 100f) * 255).toInt()
         val baseBg = config.backgroundColor ?: palette.defaultCardBg
@@ -1069,6 +1083,7 @@ object WidgetFactory {
                         setOnClickListener {
                             offset--
                             refresh()
+                            onCalendarNavigation()
                         }
                     }
                     val next = TextView(context).apply {
@@ -1081,6 +1096,7 @@ object WidgetFactory {
                         setOnClickListener {
                             offset++
                             refresh()
+                            onCalendarNavigation()
                         }
                     }
                     headerRow.addView(previous, arrowSize, arrowSize)

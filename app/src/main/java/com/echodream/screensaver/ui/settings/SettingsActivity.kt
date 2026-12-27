@@ -131,9 +131,11 @@ class SettingsActivity : AppCompatActivity() {
         binding.cbLeftDarkFlip.isChecked = current.leftColumn.darkFlipClock
         binding.cbRightDarkFlip.isChecked = current.rightColumn.darkFlipClock
         binding.seekDayBrightness.progress = current.dayBrightnessPercent
-        binding.tvDayBrightness.text = "Day brightness: ${current.dayBrightnessPercent}%"
+        binding.tvDayBrightness.text =
+            "Day brightness (07:00-20:59): ${current.dayBrightnessPercent}%"
         binding.seekNightBrightness.progress = current.nightBrightnessPercent
-        binding.tvNightBrightness.text = "Night brightness: ${current.nightBrightnessPercent}%"
+        binding.tvNightBrightness.text =
+            "Night brightness (21:00-06:59): ${current.nightBrightnessPercent}%"
     }
 
     private fun setupFlipClockOptions() {
@@ -250,14 +252,14 @@ class SettingsActivity : AppCompatActivity() {
     private fun setupBrightnessControls() {
         binding.seekDayBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                binding.tvDayBrightness.text = "Day brightness: $progress%"
+                binding.tvDayBrightness.text = "Day brightness (07:00-20:59): $progress%"
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
         })
         binding.seekNightBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                binding.tvNightBrightness.text = "Night brightness: $progress%"
+                binding.tvNightBrightness.text = "Night brightness (21:00-06:59): $progress%"
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar) = Unit

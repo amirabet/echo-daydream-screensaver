@@ -6,6 +6,7 @@
 - Changed flip-clock digits to use the selected palette accent color, matching widget titles.
 - Cached weather results for 10 minutes and kept the weather refresh loop running across widget changes.
 - Retried failed weather refreshes with exponential backoff from 1 minute to a 10-minute maximum.
+- Restored system brightness on calendar navigation and widget changes, dimming after two minutes using configurable day (default 50%, 07:00-20:59) or night (default 10%, 21:00-06:59) brightness.
 
 ## 0.1.0 - 2026-12-27
 

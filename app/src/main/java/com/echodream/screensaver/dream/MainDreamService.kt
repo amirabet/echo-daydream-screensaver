@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -24,9 +25,12 @@ import com.echodream.screensaver.ui.widgets.WidgetHolder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import java.util.Date
 import kotlin.math.cos
 import kotlin.math.sin
+
+private const val DIM_AFTER_INACTIVITY_MS = 2 * 60 * 1000L
 
 class MainDreamService : DreamService(), LifecycleOwner {
 
@@ -73,7 +77,8 @@ class MainDreamService : DreamService(), LifecycleOwner {
 
     private val inactivityRunnable = Runnable {
         lowBrightness = true
-        setBrightness(config.nightBrightnessPercent)
+        val hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        setBrightness(config.dimBrightnessPercentAt(hourOfDay))
     }
 
     override fun onAttachedToWindow() {
@@ -92,17 +97,8 @@ class MainDreamService : DreamService(), LifecycleOwner {
         setContentView(vb.root)
 
         val palette = PaletteCatalog.get(config.paletteId)
-        setBrightness(config.dayBrightnessPercent)
-        vb.root.setOnClickListener {
-            if (lowBrightness) {
-                lowBrightness = false
-                setBrightness(config.dayBrightnessPercent)
-                scheduleInactivityDim()
-            } else {
-                setBrightness(config.dayBrightnessPercent)
-                finish()
-            }
-        }
+        restoreSystemBrightness()
+        vb.root.setOnClickListener { handleShortTap() }
         val bg = GradientBackgroundView(this, palette, config.enableDithering)
         gradientView = bg
         vb.backgroundContainer.removeAllViews()
@@ -132,7 +128,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
         burnInOverlay?.startPattern()
         handler.post(clockRunnable)
         lowBrightness = false
-        setBrightness(config.dayBrightnessPercent)
+        restoreSystemBrightness()
         scheduleInactivityDim()
         if (config.enablePixelShift) handler.post(pixelShiftRunnable)
 
@@ -147,7 +143,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
         handler.removeCallbacksAndMessages(null)
         gradientView?.stopAnimation()
         burnInOverlay?.stopPattern()
-        setBrightness(config.dayBrightnessPercent)
+        restoreSystemBrightness()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
     }
 
@@ -174,13 +170,31 @@ class MainDreamService : DreamService(), LifecycleOwner {
 
     private fun scheduleInactivityDim() {
         handler.removeCallbacks(inactivityRunnable)
-        handler.postDelayed(inactivityRunnable, 60_000L)
+        handler.postDelayed(inactivityRunnable, DIM_AFTER_INACTIVITY_MS)
     }
 
     private fun setBrightness(percent: Int) {
-        val brightness = percent.coerceIn(1, 100) / 100f
-        val params = window?.attributes
-        params?.screenBrightness = brightness
+        setWindowBrightness(percent.coerceIn(1, 100) / 100f)
+    }
+
+    private fun handleShortTap() {
+        if (lowBrightness) {
+            lowBrightness = false
+            restoreSystemBrightness()
+            scheduleInactivityDim()
+        } else {
+            restoreSystemBrightness()
+            finish()
+        }
+    }
+
+    private fun restoreSystemBrightness() {
+        setWindowBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+    }
+
+    private fun setWindowBrightness(brightness: Float) {
+        val params = window?.attributes ?: return
+        params.screenBrightness = brightness
         window?.attributes = params
     }
 
@@ -191,9 +205,15 @@ class MainDreamService : DreamService(), LifecycleOwner {
             this,
             columnConfig,
             PaletteCatalog.get(config.paletteId),
-            config.enableCalendarNavigation
+            config.enableCalendarNavigation,
+            onCalendarNavigation = { activateAfterInteraction() }
         )
-        WidgetFactory.setLongPressListener(holder) { cycleWidget(isLeft) }
+        WidgetFactory.setLongPressListener(
+            holder,
+            onShortTap = { handleShortTap() },
+            onLongPress = { cycleWidget(isLeft) },
+            onUserInteraction = { scheduleInactivityDim() }
+        )
         val container = if (isLeft) vb.leftColumnContainer else vb.rightColumnContainer
         container.removeAllViews()
         container.addView(holder.root)
@@ -202,6 +222,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
     }
 
     private fun cycleWidget(isLeft: Boolean) {
+        activateAfterInteraction()
         val currentColumn = if (isLeft) config.leftColumn else config.rightColumn
         val allowedWidgets = if (isLeft) config.leftAvailableWidgets else config.rightAvailableWidgets
         val nextType = WidgetFactory.nextWidgetType(
@@ -216,6 +237,14 @@ class MainDreamService : DreamService(), LifecycleOwner {
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             startWeatherUpdates()
         }
+    }
+
+    private fun activateAfterInteraction() {
+        if (lowBrightness) {
+            lowBrightness = false
+            restoreSystemBrightness()
+        }
+        scheduleInactivityDim()
     }
 
     private fun startWeatherUpdates() {

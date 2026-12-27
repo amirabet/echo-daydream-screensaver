@@ -198,11 +198,19 @@
             android:textColor="#E2E8F0" />
 
         <TextView
-            android:id="@+id/tv_day_brightness"
+            android:id="@+id/tv_active_brightness"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="Day brightness: 50%"
+            android:text="Active brightness follows system settings. Dim after 2 minutes:"
+            android:textColor="#CBD5E1" />
+
+        <TextView
+            android:id="@+id/tv_day_brightness"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Day brightness (07:00-20:59): 50%"
             android:textColor="#CBD5E1" />
 
         <SeekBar
@@ -217,7 +225,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Night brightness: 10%"
+            android:text="Night brightness (21:00-06:59): 10%"
             android:textColor="#CBD5E1" />
 
         <SeekBar

@@ -7,6 +7,7 @@ import android.os.Looper
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.echodream.screensaver.data.DreamConfig
@@ -22,7 +23,10 @@ import com.echodream.screensaver.ui.widgets.WidgetHolder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import java.util.Date
+
+private const val DIM_AFTER_INACTIVITY_MS = 2 * 60 * 1000L
 
 class PreviewActivity : AppCompatActivity() {
     private lateinit var binding: DreamMainBinding
@@ -37,8 +41,6 @@ class PreviewActivity : AppCompatActivity() {
     private var latestWeatherResult: WeatherResult? = null
     private val handler = Handler(Looper.getMainLooper())
     private var lowBrightness = false
-    private var dayBrightnessPercent = 50
-    private var nightBrightnessPercent = 10
 
     private val clockRunnable = object : Runnable {
         override fun run() {
@@ -51,7 +53,8 @@ class PreviewActivity : AppCompatActivity() {
 
     private val inactivityRunnable = Runnable {
         lowBrightness = true
-        setBrightness(nightBrightnessPercent)
+        val hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        setBrightness(config.dimBrightnessPercentAt(hourOfDay))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,19 +66,8 @@ class PreviewActivity : AppCompatActivity() {
         preferences = DreamPreferences(this)
         config = preferences.load()
         weatherClient = OpenMeteoClient(this)
-        dayBrightnessPercent = config.dayBrightnessPercent
-        nightBrightnessPercent = config.nightBrightnessPercent
-        setBrightness(dayBrightnessPercent)
-        binding.dreamRoot.setOnClickListener {
-            if (lowBrightness) {
-                lowBrightness = false
-                setBrightness(dayBrightnessPercent)
-                scheduleInactivityDim()
-            } else {
-                setBrightness(dayBrightnessPercent)
-                finish()
-            }
-        }
+        restoreSystemBrightness()
+        binding.dreamRoot.setOnClickListener { handleShortTap() }
         val palette = PaletteCatalog.get(config.paletteId)
         gradientView = GradientBackgroundView(this, palette, config.enableDithering)
         binding.backgroundContainer.removeAllViews()
@@ -109,7 +101,7 @@ class PreviewActivity : AppCompatActivity() {
         weatherJob = null
         gradientView?.stopAnimation()
         burnInOverlay?.stopPattern()
-        setBrightness(dayBrightnessPercent)
+        restoreSystemBrightness()
         super.onDestroy()
     }
 
@@ -130,11 +122,29 @@ class PreviewActivity : AppCompatActivity() {
 
     private fun scheduleInactivityDim() {
         handler.removeCallbacks(inactivityRunnable)
-        handler.postDelayed(inactivityRunnable, 60_000L)
+        handler.postDelayed(inactivityRunnable, DIM_AFTER_INACTIVITY_MS)
     }
 
     private fun setBrightness(percent: Int) {
-        val brightness = percent.coerceIn(1, 100) / 100f
+        setWindowBrightness(percent.coerceIn(1, 100) / 100f)
+    }
+
+    private fun handleShortTap() {
+        if (lowBrightness) {
+            lowBrightness = false
+            restoreSystemBrightness()
+            scheduleInactivityDim()
+        } else {
+            restoreSystemBrightness()
+            finish()
+        }
+    }
+
+    private fun restoreSystemBrightness() {
+        setWindowBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+    }
+
+    private fun setWindowBrightness(brightness: Float) {
         val params = window.attributes
         params.screenBrightness = brightness
         window.attributes = params
@@ -146,9 +156,15 @@ class PreviewActivity : AppCompatActivity() {
             this,
             columnConfig,
             PaletteCatalog.get(config.paletteId),
-            config.enableCalendarNavigation
+            config.enableCalendarNavigation,
+            onCalendarNavigation = { activateAfterInteraction() }
         )
-        WidgetFactory.setLongPressListener(holder) { cycleWidget(isLeft) }
+        WidgetFactory.setLongPressListener(
+            holder,
+            onShortTap = { handleShortTap() },
+            onLongPress = { cycleWidget(isLeft) },
+            onUserInteraction = { scheduleInactivityDim() }
+        )
         val container = if (isLeft) binding.leftColumnContainer else binding.rightColumnContainer
         container.removeAllViews()
         container.addView(holder.root)
@@ -157,6 +173,7 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun cycleWidget(isLeft: Boolean) {
+        activateAfterInteraction()
         val currentColumn = if (isLeft) config.leftColumn else config.rightColumn
         val allowedWidgets = if (isLeft) config.leftAvailableWidgets else config.rightAvailableWidgets
         val nextType = WidgetFactory.nextWidgetType(
@@ -169,6 +186,14 @@ class PreviewActivity : AppCompatActivity() {
         preferences.save(config)
         renderWidget(isLeft)
         startWeatherUpdates()
+    }
+
+    private fun activateAfterInteraction() {
+        if (lowBrightness) {
+            lowBrightness = false
+            restoreSystemBrightness()
+        }
+        scheduleInactivityDim()
     }
 
     private fun startWeatherUpdates() {

@@ -56,6 +56,9 @@ data class DreamConfig(
     val dayBrightnessPercent: Int = 50,
     val nightBrightnessPercent: Int = 10
 ) {
+    fun dimBrightnessPercentAt(hourOfDay: Int): Int =
+        if (hourOfDay >= 21 || hourOfDay < 7) nightBrightnessPercent else dayBrightnessPercent
+
     fun requiresWeather(): Boolean {
         val cols = listOf(leftColumn, rightColumn)
         return cols.any {
