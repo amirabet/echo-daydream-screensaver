@@ -69,7 +69,8 @@ class DreamPreferences(context: Context) {
             backgroundAlphaPercent = prefs.getInt("${prefix}_alpha", 35).coerceIn(0, 100),
             cornerRadiusDp = prefs.getFloat("${prefix}_radius", 24f),
             showWeatherComplication = prefs.getBoolean("${prefix}_weather", true),
-            weatherIconMode = mode
+            weatherIconMode = mode,
+            darkFlipClock = prefs.getBoolean("${prefix}_dark_flip", false)
         )
     }
 
@@ -82,6 +83,7 @@ class DreamPreferences(context: Context) {
         editor.putFloat("${prefix}_radius", col.cornerRadiusDp)
         editor.putBoolean("${prefix}_weather", col.showWeatherComplication)
         editor.putString("${prefix}_icon_mode", col.weatherIconMode.name)
+        editor.putBoolean("${prefix}_dark_flip", col.darkFlipClock)
     }
 
     companion object {

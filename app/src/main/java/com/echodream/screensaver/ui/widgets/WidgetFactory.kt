@@ -110,22 +110,22 @@ class AnalogClockView(context: Context, private val accentColor: Int) : View(con
     }
 }
 
-class FlipClockView(context: Context) : View(context) {
+class FlipClockView(context: Context, private val darkStyle: Boolean) : View(context) {
     private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(250, 247, 240)
+        color = if (darkStyle) Color.rgb(31, 34, 40) else Color.rgb(250, 247, 240)
     }
     private val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.BLACK
+        color = if (darkStyle) Color.WHITE else Color.BLACK
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     }
     private val seamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(16, 62, 52)
+        color = if (darkStyle) Color.rgb(8, 10, 13) else Color.rgb(16, 62, 52)
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.SQUARE
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(218, 212, 202)
+        color = if (darkStyle) Color.rgb(57, 62, 70) else Color.rgb(218, 212, 202)
         style = Paint.Style.STROKE
     }
     private var hourText = "00"
@@ -174,16 +174,15 @@ class FlipClockView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val gap = resources.displayMetrics.density * 10f
-        val colonWidth = resources.displayMetrics.density * 14f
-        val cardHeight = minOf(height * 0.84f, (width - gap * 2f - colonWidth) / 1.64f)
+        val gap = resources.displayMetrics.density * 18f
+        val cardHeight = minOf(height * 0.84f, (width - gap) / 1.64f)
             .coerceAtLeast(1f)
         val cardWidth = cardHeight * 0.82f
-        val totalWidth = cardWidth * 2f + gap * 2f + colonWidth
+        val totalWidth = cardWidth * 2f + gap
         val startX = (width - totalWidth) / 2f
         val top = (height - cardHeight) / 2f
         val leftHour = startX
-        val leftMinute = leftHour + cardWidth + gap + colonWidth
+        val leftMinute = leftHour + cardWidth + gap
         val radius = cardHeight * 0.075f
 
         drawCard(canvas, leftHour, top, cardWidth, cardHeight, hourText, radius)
@@ -196,14 +195,6 @@ class FlipClockView(context: Context) : View(context) {
             canvas, leftMinute, top, cardWidth, cardHeight,
             previousMinuteText, minuteText, minuteFlipProgress, radius
         )
-
-        val centerX = leftHour + cardWidth + gap + colonWidth / 2f
-        val centerY = top + cardHeight / 2f
-        facePaint.color = Color.BLACK
-        val dotRadius = cardHeight * 0.025f
-        canvas.drawCircle(centerX, centerY - cardHeight * 0.09f, dotRadius, facePaint)
-        canvas.drawCircle(centerX, centerY + cardHeight * 0.09f, dotRadius, facePaint)
-        facePaint.color = Color.rgb(250, 247, 240)
     }
 
     private fun drawCard(
@@ -231,7 +222,7 @@ class FlipClockView(context: Context) : View(context) {
         canvas.drawLine(left, centerY, right, centerY, seamPaint)
         seamPaint.color = Color.argb(45, 0, 0, 0)
         canvas.drawLine(left, centerY + seamPaint.strokeWidth, right, centerY + seamPaint.strokeWidth, seamPaint)
-        seamPaint.color = Color.rgb(16, 62, 52)
+        seamPaint.color = if (darkStyle) Color.rgb(8, 10, 13) else Color.rgb(16, 62, 52)
     }
 
     private fun drawFlippingTop(
@@ -684,7 +675,7 @@ object WidgetFactory {
                 }
 
                 if (config.widgetType == WidgetType.FLIP_CLOCK) {
-                    val flipClock = FlipClockView(context)
+                    val flipClock = FlipClockView(context, config.darkFlipClock)
                     val dateText = TextView(context).apply {
                         textSize = 20f
                         setTextColor(palette.secondaryText)

@@ -2,9 +2,11 @@ package com.echodream.screensaver.ui.settings
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.AdapterView
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -40,6 +42,7 @@ class SettingsActivity : AppCompatActivity() {
 
         setupSpinners(current)
         bindValues(current)
+        setupFlipClockOptions()
         setupBrightnessControls()
 
         binding.btnSearchCity.setOnClickListener {
@@ -118,10 +121,36 @@ class SettingsActivity : AppCompatActivity() {
         binding.cbCalendarNav.isChecked = current.enableCalendarNavigation
         binding.cbPixelShift.isChecked = current.enablePixelShift
         binding.cbDithering.isChecked = current.enableDithering
+        binding.cbLeftDarkFlip.isChecked = current.leftColumn.darkFlipClock
+        binding.cbRightDarkFlip.isChecked = current.rightColumn.darkFlipClock
         binding.seekDayBrightness.progress = current.dayBrightnessPercent
         binding.tvDayBrightness.text = "Day brightness: ${current.dayBrightnessPercent}%"
         binding.seekNightBrightness.progress = current.nightBrightnessPercent
         binding.tvNightBrightness.text = "Night brightness: ${current.nightBrightnessPercent}%"
+    }
+
+    private fun setupFlipClockOptions() {
+        bindFlipClockOption(binding.spinnerLeftWidget, binding.cbLeftDarkFlip)
+        bindFlipClockOption(binding.spinnerRightWidget, binding.cbRightDarkFlip)
+    }
+
+    private fun bindFlipClockOption(spinner: Spinner, option: View) {
+        fun updateVisibility() {
+            val selected = WidgetType.entries.getOrNull(spinner.selectedItemPosition)
+            option.visibility = if (selected == WidgetType.FLIP_CLOCK) View.VISIBLE else View.GONE
+        }
+
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) = updateVisibility()
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        updateVisibility()
     }
 
     private fun setupBrightnessControls() {
@@ -149,12 +178,14 @@ class SettingsActivity : AppCompatActivity() {
             leftColumn = prefs.load().leftColumn.copy(
                 widgetType = leftType,
                 fontFamily = FontFamilyOption.entries[binding.spinnerLeftFont.selectedItemPosition],
-                weatherIconMode = WeatherIconMode.entries[binding.spinnerLeftIconMode.selectedItemPosition]
+                weatherIconMode = WeatherIconMode.entries[binding.spinnerLeftIconMode.selectedItemPosition],
+                darkFlipClock = binding.cbLeftDarkFlip.isChecked
             ),
             rightColumn = prefs.load().rightColumn.copy(
                 widgetType = rightType,
                 fontFamily = FontFamilyOption.entries[binding.spinnerRightFont.selectedItemPosition],
-                weatherIconMode = WeatherIconMode.entries[binding.spinnerRightIconMode.selectedItemPosition]
+                weatherIconMode = WeatherIconMode.entries[binding.spinnerRightIconMode.selectedItemPosition],
+                darkFlipClock = binding.cbRightDarkFlip.isChecked
             ),
             city = selectedCity,
             enableCalendarNavigation = binding.cbCalendarNav.isChecked,

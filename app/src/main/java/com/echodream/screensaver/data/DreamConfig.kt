@@ -39,7 +39,8 @@ data class ColumnConfig(
     val secondaryColor: Int? = null,
     val accentColor: Int? = null,
     val showWeatherComplication: Boolean = true,
-    val weatherIconMode: WeatherIconMode = WeatherIconMode.COLOR
+    val weatherIconMode: WeatherIconMode = WeatherIconMode.COLOR,
+    val darkFlipClock: Boolean = false
 )
 
 data class DreamConfig(

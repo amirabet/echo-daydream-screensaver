@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.3 - 2026-12-27
+
+- Removed the separator dots between the hour and minute flip-clock cards.
+- Added an optional dark flip-clock style, configurable independently for each column.
+
 ## 0.0.2 - 2026-12-27
 
 - Completed the Android Gradle project and verified debug APK builds.
