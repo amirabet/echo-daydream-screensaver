@@ -1,6 +1,7 @@
 package com.echodream.screensaver.ui.widgets
 
 import android.content.Context
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -13,6 +14,7 @@ import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -107,21 +109,174 @@ class AnalogClockView(context: Context, private val accentColor: Int) : View(con
     }
 }
 
-class FlipClockView(context: Context, private val primaryColor: Int) : TextView(context) {
-    private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val plateDividerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+class FlipClockView(context: Context) : View(context) {
+    private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(250, 247, 240)
+    }
+    private val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+    }
+    private val seamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(16, 62, 52)
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.SQUARE
+    }
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(218, 212, 202)
+        style = Paint.Style.STROKE
+    }
+    private var hourText = "00"
+    private var minuteText = "00"
+    private var previousHourText = "00"
+    private var previousMinuteText = "00"
+    private var hourFlipProgress = 1f
+    private var minuteFlipProgress = 1f
+    private var hasTime = false
+    private var hourAnimator: ValueAnimator? = null
+    private var minuteAnimator: ValueAnimator? = null
 
     init {
-        text = "00:00"
-        textSize = 68f
-        setTextColor(primaryColor)
-        gravity = Gravity.CENTER
-        setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        )
     }
 
     fun setTime(now: Date) {
-        text = SimpleDateFormat("HH:mm", Locale("es", "ES")).format(now)
-        invalidate()
+        val formatter = SimpleDateFormat("HH:mm", Locale.US)
+        val formatted = formatter.format(now)
+        val newHour = formatted.substring(0, 2)
+        val newMinute = formatted.substring(3, 5)
+
+        if (!hasTime) {
+            hourText = newHour
+            minuteText = newMinute
+            hasTime = true
+            invalidate()
+            return
+        }
+
+        if (newHour != hourText) {
+            previousHourText = hourText
+            hourText = newHour
+            animateFlip(isHour = true)
+        }
+        if (newMinute != minuteText) {
+            previousMinuteText = minuteText
+            minuteText = newMinute
+            animateFlip(isHour = false)
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val gap = resources.displayMetrics.density * 10f
+        val colonWidth = resources.displayMetrics.density * 14f
+        val cardHeight = minOf(height * 0.84f, (width - gap * 2f - colonWidth) / 1.64f)
+            .coerceAtLeast(1f)
+        val cardWidth = cardHeight * 0.82f
+        val totalWidth = cardWidth * 2f + gap * 2f + colonWidth
+        val startX = (width - totalWidth) / 2f
+        val top = (height - cardHeight) / 2f
+        val leftHour = startX
+        val leftMinute = leftHour + cardWidth + gap + colonWidth
+        val radius = cardHeight * 0.075f
+
+        drawCard(canvas, leftHour, top, cardWidth, cardHeight, hourText, radius)
+        drawCard(canvas, leftMinute, top, cardWidth, cardHeight, minuteText, radius)
+        drawFlippingTop(
+            canvas, leftHour, top, cardWidth, cardHeight,
+            previousHourText, hourText, hourFlipProgress, radius
+        )
+        drawFlippingTop(
+            canvas, leftMinute, top, cardWidth, cardHeight,
+            previousMinuteText, minuteText, minuteFlipProgress, radius
+        )
+
+        val centerX = leftHour + cardWidth + gap + colonWidth / 2f
+        val centerY = top + cardHeight / 2f
+        facePaint.color = Color.BLACK
+        val dotRadius = cardHeight * 0.025f
+        canvas.drawCircle(centerX, centerY - cardHeight * 0.09f, dotRadius, facePaint)
+        canvas.drawCircle(centerX, centerY + cardHeight * 0.09f, dotRadius, facePaint)
+        facePaint.color = Color.rgb(250, 247, 240)
+    }
+
+    private fun drawCard(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        value: String,
+        cornerRadius: Float
+    ) {
+        val right = left + width
+        val bottom = top + height
+        val centerY = top + height / 2f
+        facePaint.style = Paint.Style.FILL
+        canvas.drawRoundRect(left, top, right, bottom, cornerRadius, cornerRadius, facePaint)
+        borderPaint.strokeWidth = resources.displayMetrics.density
+        canvas.drawRoundRect(left, top, right, bottom, cornerRadius, cornerRadius, borderPaint)
+
+        digitPaint.textSize = height * 0.72f
+        val baseline = centerY - (digitPaint.ascent() + digitPaint.descent()) / 2f
+        canvas.drawText(value, left + width / 2f, baseline, digitPaint)
+
+        seamPaint.strokeWidth = resources.displayMetrics.density * 2f
+        canvas.drawLine(left, centerY, right, centerY, seamPaint)
+        seamPaint.color = Color.argb(45, 0, 0, 0)
+        canvas.drawLine(left, centerY + seamPaint.strokeWidth, right, centerY + seamPaint.strokeWidth, seamPaint)
+        seamPaint.color = Color.rgb(16, 62, 52)
+    }
+
+    private fun drawFlippingTop(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        oldValue: String,
+        newValue: String,
+        progress: Float,
+        cornerRadius: Float
+    ) {
+        if (progress >= 1f) return
+        val centerY = top + height / 2f
+        val firstHalf = progress < 0.5f
+        val scaleY = if (firstHalf) 1f - progress * 2f else (progress - 0.5f) * 2f
+        val value = if (firstHalf) oldValue else newValue
+
+        canvas.save()
+        canvas.clipRect(left, top, left + width, centerY)
+        canvas.scale(1f, scaleY.coerceAtLeast(0.01f), left + width / 2f, centerY)
+        drawCard(canvas, left, top, width, height, value, cornerRadius)
+        canvas.restore()
+    }
+
+    private fun animateFlip(isHour: Boolean) {
+        val currentAnimator = if (isHour) hourAnimator else minuteAnimator
+        currentAnimator?.cancel()
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 420L
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener {
+                if (isHour) hourFlipProgress = it.animatedValue as Float
+                else minuteFlipProgress = it.animatedValue as Float
+                invalidate()
+            }
+        }
+        if (isHour) {
+            hourFlipProgress = 0f
+            hourAnimator = animator
+        } else {
+            minuteFlipProgress = 0f
+            minuteAnimator = animator
+        }
+        animator.start()
     }
 }
 
@@ -198,7 +353,7 @@ object WidgetFactory {
                 }
 
                 if (config.widgetType == WidgetType.FLIP_CLOCK) {
-                    val flipClock = FlipClockView(context, palette.primaryText)
+                    val flipClock = FlipClockView(context)
                     val dateText = TextView(context).apply {
                         textSize = 20f
                         setTextColor(palette.secondaryText)
