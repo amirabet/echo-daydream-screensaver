@@ -10,6 +10,7 @@
 - Restyled digital and flip-clock weather complications as compact icon/temperature/city pills.
 - Added per-widget left/right column availability controls; unavailable widgets are omitted from selection and long-press cycling.
 - Unified existing calendar and weather widget titles with the calendar’s uppercase accent style, aligned at the top-left.
+- Added a launcher icon combining a minimal clock face with a weather-symbol calendar.
 
 ## 0.0.2 - 2026-12-27
 
