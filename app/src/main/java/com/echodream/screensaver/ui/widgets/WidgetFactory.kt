@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.text.TextUtils
+import android.text.TextPaint
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -42,13 +43,27 @@ class WidgetHolder(
     val weeklyForecast: WeeklyForecastView? = null
 )
 
-class AnalogClockView(context: Context, private val accentColor: Int) : View(context) {
-    private var dateText = ""
+class AnalogClockView(
+    context: Context,
+    private val palette: DreamPalette,
+    iconMode: WeatherIconMode,
+    private val showWeather: Boolean,
+    typeface: Typeface
+) : View(context) {
     private var hour = 12
     private var minute = 0
     private var second = 0
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var weatherCaption = ""
+    private val weatherIcon = WeatherIconView(context).apply {
+        this.iconMode = iconMode
+        weatherCode = -1
+    }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val captionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = palette.defaultCardBg
+        textAlign = Paint.Align.CENTER
+        this.typeface = typeface
+    }
 
     fun setTime(now: Date) {
         val calendar = Calendar.getInstance(Locale.US)
@@ -56,56 +71,103 @@ class AnalogClockView(context: Context, private val accentColor: Int) : View(con
         hour = calendar.get(Calendar.HOUR)
         minute = calendar.get(Calendar.MINUTE)
         second = calendar.get(Calendar.SECOND)
-        dateText = SimpleDateFormat("EEE, d MMM", Locale("es", "ES")).format(now)
+        invalidate()
+    }
+
+    fun setWeather(weatherCode: Int, caption: String) {
+        weatherIcon.weatherCode = weatherCode
+        weatherCaption = caption
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
-        val cy = height * 0.42f
-        val radius = minOf(width, height) * 0.34f
+        val cy = height / 2f
+        val radius = minOf(width, height) * 0.46f
+        val density = resources.displayMetrics.density
 
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 4f
-        paint.color = Color.argb(180, 248, 250, 252)
+        paint.style = Paint.Style.FILL
+        paint.color = palette.primaryText
         canvas.drawCircle(cx, cy, radius, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = density * 6f
+        paint.color = palette.accent
+        canvas.drawCircle(cx, cy, radius - density * 3f, paint)
+        paint.strokeWidth = density
+        paint.color = Color.argb(45, Color.red(palette.accent), Color.green(palette.accent), Color.blue(palette.accent))
+        canvas.drawCircle(cx, cy, radius * 0.91f, paint)
 
         for (tick in 0 until 60) {
             val angle = Math.toRadians((tick * 6 - 90).toDouble())
-            val outer = radius
-            val inner = if (tick % 5 == 0) radius * 0.86f else radius * 0.93f
+            val outer = radius * 0.86f
+            val inner = if (tick % 5 == 0) radius * 0.77f else radius * 0.82f
             val cos = kotlin.math.cos(angle).toFloat()
             val sin = kotlin.math.sin(angle).toFloat()
-            paint.strokeWidth = if (tick % 5 == 0) 5f else 2f
+            paint.strokeWidth = if (tick % 5 == 0) density * 3f else density
+            paint.color = palette.defaultCardBg
             canvas.drawLine(cx + inner * cos, cy + inner * sin, cx + outer * cos, cy + outer * sin, paint)
         }
 
-        drawHand(canvas, cx, cy, radius, (hour % 12 + minute / 60f) * 30f, radius * 0.45f, 10f)
-        drawHand(canvas, cx, cy, radius, (minute + second / 60f) * 6f, radius * 0.68f, 6f)
-        paint.strokeWidth = 3f
-        paint.color = accentColor
+        drawHourLabels(canvas, cx, cy, radius)
+        drawHand(canvas, cx, cy, radius, (hour % 12 + minute / 60f) * 30f, radius * 0.48f, density * 8f)
+        drawHand(canvas, cx, cy, radius, (minute + second / 60f) * 6f, radius * 0.68f, density * 5f)
+        paint.strokeWidth = density * 2f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.color = palette.accent
         val secondAngle = Math.toRadians((second * 6 - 90).toDouble())
         canvas.drawLine(
             cx - radius * 0.12f * kotlin.math.cos(secondAngle).toFloat(),
             cy - radius * 0.12f * kotlin.math.sin(secondAngle).toFloat(),
-            cx + radius * 0.75f * kotlin.math.cos(secondAngle).toFloat(),
-            cy + radius * 0.75f * kotlin.math.sin(secondAngle).toFloat(),
+            cx + radius * 0.74f * kotlin.math.cos(secondAngle).toFloat(),
+            cy + radius * 0.74f * kotlin.math.sin(secondAngle).toFloat(),
             paint
         )
 
-        fillPaint.color = accentColor
-        canvas.drawCircle(cx, cy, 8f, fillPaint)
-        fillPaint.color = Color.argb(255, 248, 250, 252)
-        fillPaint.textAlign = Paint.Align.CENTER
-        fillPaint.textSize = radius * 0.15f
-        canvas.drawText(dateText, cx, cy + radius * 1.25f, fillPaint)
+        paint.style = Paint.Style.FILL
+        paint.color = palette.accent
+        canvas.drawCircle(cx, cy, density * 8f, paint)
+        paint.color = palette.defaultCardBg
+        canvas.drawCircle(cx, cy, density * 3f, paint)
+
+        if (showWeather) {
+            val iconSize = minOf(radius * 0.25f, density * 68f)
+            val iconTop = cy + radius * 0.43f
+            weatherIcon.drawIconAt(canvas, cx - iconSize / 2f, iconTop, iconSize)
+            if (weatherCaption.isNotBlank()) {
+                captionPaint.textSize = minOf(radius * 0.095f, density * 18f)
+                val caption = TextUtils.ellipsize(
+                    weatherCaption,
+                    captionPaint,
+                    radius * 1.45f,
+                    TextUtils.TruncateAt.END
+                ).toString()
+                canvas.drawText(caption, cx, cy + radius * 0.86f, captionPaint)
+            }
+        }
+    }
+
+    private fun drawHourLabels(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
+        paint.style = Paint.Style.FILL
+        paint.color = palette.defaultCardBg
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        paint.textSize = radius * 0.12f
+        val labelRadius = radius * 0.66f
+        listOf(12, 3, 6, 9).forEach { label ->
+            val angle = Math.toRadians((label * 30 - 90).toDouble())
+            val x = cx + labelRadius * kotlin.math.cos(angle).toFloat()
+            val y = cy + labelRadius * kotlin.math.sin(angle).toFloat() + paint.textSize * 0.35f
+            canvas.drawText(label.toString(), x, y, paint)
+        }
     }
 
     private fun drawHand(canvas: Canvas, cx: Float, cy: Float, radius: Float, degrees: Float, length: Float, width: Float) {
         val angle = Math.toRadians((degrees - 90).toDouble())
+        paint.style = Paint.Style.STROKE
         paint.strokeWidth = width
-        paint.color = Color.argb(255, 248, 250, 252)
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.color = palette.defaultCardBg
         canvas.drawLine(cx, cy, cx + length * kotlin.math.cos(angle).toFloat(), cy + length * kotlin.math.sin(angle).toFloat(), paint)
     }
 }
@@ -724,34 +786,38 @@ object WidgetFactory {
             }
 
             WidgetType.ANALOG_CLOCK -> {
-                val analogClock = AnalogClockView(context, palette.accent).apply {
+                val analogClock = AnalogClockView(
+                    context,
+                    palette,
+                    config.weatherIconMode,
+                    config.showWeatherComplication,
+                    typeface
+                ).apply {
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.MATCH_PARENT
+                        0,
+                        1f
                     ).apply { weight = 1f }
                 }
-                val icon = WeatherIconView(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(72, 72).apply { topMargin = 8 }
-                    iconMode = config.weatherIconMode
-                    visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
-                }
-                val status = TextView(context).apply {
-                    text = "Weather"
-                    textSize = 18f
+                val dateText = TextView(context).apply {
+                    textSize = 22f
                     setTextColor(palette.secondaryText)
                     this.typeface = typeface
                     gravity = Gravity.CENTER
-                    visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        topMargin = (4 * context.resources.displayMetrics.density).toInt()
+                    }
                 }
                 container.addView(analogClock)
-                container.addView(icon)
-                container.addView(status)
+                container.addView(dateText)
                 WidgetHolder(
                     container,
-                    icon,
-                    status,
                     widgetType = config.widgetType,
-                    analogClock = analogClock
+                    analogClock = analogClock,
+                    dateText = dateText
                 )
             }
 
@@ -888,7 +954,10 @@ object WidgetFactory {
         val dateFmt = SimpleDateFormat("EEE, d MMM", spanish)
 
         when (holder.widgetType) {
-            WidgetType.ANALOG_CLOCK -> holder.analogClock?.setTime(now)
+            WidgetType.ANALOG_CLOCK -> {
+                holder.analogClock?.setTime(now)
+                holder.dateText?.text = dateFmt.format(now)
+            }
             WidgetType.FLIP_CLOCK -> {
                 holder.flipClock?.setTime(now)
                 holder.dateText?.text = dateFmt.format(now)
@@ -905,8 +974,11 @@ object WidgetFactory {
         when (result) {
             is WeatherResult.Fresh -> {
                 holder.weeklyForecast?.bind(result.data) ?: run {
-                    holder.weatherIcon?.weatherCode = result.data.weatherCode
-                    holder.weatherStatusText?.text = formatWeatherText(result.data)
+                    bindWeatherDetails(
+                        holder,
+                        result.data.weatherCode,
+                        formatWeatherText(result.data)
+                    )
                 }
             }
             is WeatherResult.CachedError -> {
@@ -917,18 +989,22 @@ object WidgetFactory {
                         refreshFailed = !result.stale24h
                     )
                 } else {
-                    holder.weatherIcon?.weatherCode = -2
                     val tag = if (result.stale24h) "Stale (>24h)" else "Update failed"
-                    holder.weatherStatusText?.text = "${formatWeatherText(result.data)} · $tag"
+                    bindWeatherDetails(holder, -2, "${formatWeatherText(result.data)} · $tag")
                 }
             }
             is WeatherResult.ErrorNoCache -> {
                 holder.weeklyForecast?.showError(result.message) ?: run {
-                    holder.weatherIcon?.weatherCode = -1
-                    holder.weatherStatusText?.text = result.message
+                    bindWeatherDetails(holder, -1, result.message)
                 }
             }
         }
+    }
+
+    private fun bindWeatherDetails(holder: WidgetHolder, weatherCode: Int, caption: String) {
+        holder.analogClock?.setWeather(weatherCode, caption)
+        holder.weatherIcon?.weatherCode = weatherCode
+        holder.weatherStatusText?.text = caption
     }
 
     private fun formatWeatherText(data: WeatherSnapshot): String =

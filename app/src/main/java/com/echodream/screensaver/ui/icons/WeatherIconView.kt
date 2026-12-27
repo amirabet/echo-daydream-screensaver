@@ -79,6 +79,16 @@ class WeatherIconView(context: Context) : View(context) {
         val size = minOf(width, height).toFloat()
         if (size <= 0f) return
 
+        drawIconAt(
+            canvas,
+            (width - size) / 2f,
+            (height - size) / 2f,
+            size
+        )
+    }
+
+    fun drawIconAt(canvas: Canvas, left: Float, top: Float, size: Float) {
+        if (size <= 0f) return
         val resourceId = resolveResourceId(weatherCode)
         if (resourceId != cachedResourceId) {
             drawableCache = resources.getDrawable(resourceId, null).mutate()
@@ -86,9 +96,12 @@ class WeatherIconView(context: Context) : View(context) {
         }
         val drawable = drawableCache ?: return
         WeatherIconFilterHelper.applyToDrawable(drawable, iconMode)
-        val left = ((width - size) / 2f).toInt()
-        val top = ((height - size) / 2f).toInt()
-        drawable.setBounds(left, top, left + size.toInt(), top + size.toInt())
+        drawable.setBounds(
+            left.toInt(),
+            top.toInt(),
+            (left + size).toInt(),
+            (top + size).toInt()
+        )
         drawable.draw(canvas)
     }
 

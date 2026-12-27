@@ -6,6 +6,7 @@
 - Added an optional dark flip-clock style, configurable independently for each column.
 - Updated the animated background to use every gradient color stop defined by each palette.
 - Added an animated checkerboard pixel-dimming overlay that alternates every minute when pixel dithering is enabled.
+- Enlarged the analog clock, matched its dial to the selected palette, moved the date below the dial, and placed current weather inside the face.
 
 ## 0.0.2 - 2026-12-27
 
