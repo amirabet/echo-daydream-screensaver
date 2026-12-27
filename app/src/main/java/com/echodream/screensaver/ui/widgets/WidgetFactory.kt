@@ -71,6 +71,9 @@ private fun blendColors(color: Int, background: Int, amount: Float): Int {
     )
 }
 
+private fun darkenedAccent(palette: DreamPalette): Int =
+    blendColors(palette.accent, palette.defaultCardBg, 0.6f)
+
 class AnalogClockView(context: Context, private val palette: DreamPalette) : View(context) {
     private var hour = 12
     private var hourOfDay = 0
@@ -179,7 +182,7 @@ class FlipClockView(
         )
     }
     private val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (darkStyle) palette.accent else blendColors(palette.accent, palette.defaultCardBg, 0.4f)
+        color = if (darkStyle) palette.accent else darkenedAccent(palette)
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     }
@@ -464,7 +467,7 @@ class WeeklyForecastView(
         orientation = VERTICAL
         if (currentWeatherLayout) {
             val title = TextView(context).apply {
-                text = "CURRENT WEATHER"
+                text = "EL TIEMPO AHORA"
                 applyWidgetTitleStyle(palette, typeface)
             }
             addView(title, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -980,7 +983,7 @@ object WidgetFactory {
                 val digitalClock = TextView(context).apply {
                     text = "00:00"
                     textSize = 96f
-                    setTextColor(blendColors(palette.accent, palette.defaultCardBg, 0.4f))
+                    setTextColor(darkenedAccent(palette))
                     this.typeface = typeface
                     gravity = Gravity.CENTER
                     maxLines = 1
