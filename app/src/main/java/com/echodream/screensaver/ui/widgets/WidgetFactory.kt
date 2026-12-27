@@ -898,72 +898,73 @@ object WidgetFactory {
                     ).apply { marginStart = dp(context, 8) })
                 }
 
-                if (config.widgetType == WidgetType.FLIP_CLOCK) {
-                    icon.layoutParams = LinearLayout.LayoutParams(
-                        dp(context, 48),
-                        dp(context, 48)
-                    )
-                    temperature.textSize = 18f
-                    val flipClock = FlipClockView(context, config.darkFlipClock, palette)
-                    val weekdayText = TextView(context).apply {
-                        textSize = 17f
-                        setTextColor(palette.primaryText)
-                        this.typeface = Typeface.create(typeface, Typeface.BOLD)
-                        gravity = Gravity.CENTER
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                    }
-                    val monthDateText = TextView(context).apply {
-                        textSize = 14f
-                        setTextColor(palette.secondaryText)
-                        this.typeface = typeface
-                        gravity = Gravity.CENTER
-                        maxLines = 1
-                    }
-                    val datePill = LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        gravity = Gravity.CENTER
-                        setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4))
-                        background = GradientDrawable().apply {
-                            setColor(
-                                Color.argb(
-                                    48,
-                                    Color.red(palette.accent),
-                                    Color.green(palette.accent),
-                                    Color.blue(palette.accent)
-                                )
-                            )
-                            cornerRadius = dp(context, 12).toFloat()
-                        }
-                        addView(weekdayText)
-                        addView(monthDateText)
-                    }
-                    val bottomRow = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER
-                    }
-                    val halfGap = dp(context, 9)
-                    val weatherSlot = FrameLayout(context).apply {
-                        addView(
-                            weatherComplication,
-                            FrameLayout.LayoutParams(
-                                FrameLayout.LayoutParams.MATCH_PARENT,
-                                FrameLayout.LayoutParams.MATCH_PARENT
+                icon.layoutParams = LinearLayout.LayoutParams(
+                    dp(context, 48),
+                    dp(context, 48)
+                )
+                temperature.textSize = 18f
+                val weekdayText = TextView(context).apply {
+                    textSize = 17f
+                    setTextColor(palette.primaryText)
+                    this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+                val monthDateText = TextView(context).apply {
+                    textSize = 14f
+                    setTextColor(palette.secondaryText)
+                    this.typeface = typeface
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                }
+                val datePill = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4))
+                    background = GradientDrawable().apply {
+                        setColor(
+                            Color.argb(
+                                48,
+                                Color.red(palette.accent),
+                                Color.green(palette.accent),
+                                Color.blue(palette.accent)
                             )
                         )
+                        cornerRadius = dp(context, 12).toFloat()
                     }
-                    bottomRow.addView(
-                        weatherSlot,
-                        LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
-                            marginEnd = halfGap
-                        }
+                    addView(weekdayText)
+                    addView(monthDateText)
+                }
+                val bottomRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                }
+                val halfGap = dp(context, 9)
+                val weatherSlot = FrameLayout(context).apply {
+                    addView(
+                        weatherComplication,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
                     )
-                    bottomRow.addView(
-                        datePill,
-                        LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
-                            marginStart = halfGap
-                        }
-                    )
+                }
+                bottomRow.addView(
+                    weatherSlot,
+                    LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
+                        marginEnd = halfGap
+                    }
+                )
+                bottomRow.addView(
+                    datePill,
+                    LinearLayout.LayoutParams(0, dp(context, 64), 1f).apply {
+                        marginStart = halfGap
+                    }
+                )
+
+                if (config.widgetType == WidgetType.FLIP_CLOCK) {
+                    val flipClock = FlipClockView(context, config.darkFlipClock, palette)
                     container.addView(flipClock)
                     container.addView(bottomRow)
                     return WidgetHolder(
@@ -980,28 +981,51 @@ object WidgetFactory {
 
                 val digitalClock = TextView(context).apply {
                     text = "00:00"
-                    textSize = 72f
+                    textSize = 96f
                     setTextColor(palette.primaryText)
                     this.typeface = typeface
                     gravity = Gravity.CENTER
+                    maxLines = 1
+                    setPadding(dp(context, 24), dp(context, 10), dp(context, 24), dp(context, 10))
+                    background = GradientDrawable().apply {
+                        setColor(
+                            Color.argb(
+                                48,
+                                Color.red(palette.accent),
+                                Color.green(palette.accent),
+                                Color.blue(palette.accent)
+                            )
+                        )
+                        cornerRadius = dp(context, 16).toFloat()
+                    }
                 }
-                val dateText = TextView(context).apply {
-                    textSize = 20f
-                    setTextColor(palette.secondaryText)
-                    this.typeface = typeface
-                    gravity = Gravity.CENTER
-                }
-                container.addView(digitalClock)
-                container.addView(dateText)
-                container.addView(weatherComplication)
+                val digitalClockArea = FrameLayout(context)
+                digitalClockArea.addView(
+                    digitalClock,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.CENTER
+                    )
+                )
+                container.addView(
+                    digitalClockArea,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        0,
+                        1f
+                    )
+                )
+                container.addView(bottomRow)
                 WidgetHolder(
                     container,
                     icon,
                     location,
                     digitalClock,
                     config.widgetType,
-                    dateText = dateText,
-                    weatherTemperatureText = temperature
+                    weatherTemperatureText = temperature,
+                    dateWeekdayText = weekdayText,
+                    dateMonthText = monthDateText
                 )
             }
 
@@ -1181,17 +1205,21 @@ object WidgetFactory {
             }
             WidgetType.FLIP_CLOCK -> {
                 holder.flipClock?.setTime(now)
-                holder.dateWeekdayText?.text = SimpleDateFormat("EEEE", spanish)
-                    .format(now)
-                    .replaceFirstChar { it.titlecase(spanish) }
-                holder.dateMonthText?.text = SimpleDateFormat("d MMM", spanish).format(now)
+                bindDatePill(holder, now, spanish)
             }
             WidgetType.DIGITAL_CLOCK -> {
                 holder.clockText?.text = fmt.format(now)
-                holder.dateText?.text = dateFmt.format(now)
+                bindDatePill(holder, now, spanish)
             }
             else -> Unit
         }
+    }
+
+    private fun bindDatePill(holder: WidgetHolder, now: Date, locale: Locale) {
+        holder.dateWeekdayText?.text = SimpleDateFormat("EEEE", locale)
+            .format(now)
+            .replaceFirstChar { it.titlecase(locale) }
+        holder.dateMonthText?.text = SimpleDateFormat("d MMM", locale).format(now)
     }
 
     fun bindWeather(holder: WidgetHolder, result: WeatherResult) {

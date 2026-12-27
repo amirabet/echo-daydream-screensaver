@@ -5,6 +5,7 @@
 - Redesigned Current Weather with a compact icon, temperature, and city pill plus the upcoming-hours forecast strip.
 - Anchored the current-weather hourly strip at the widget bottom and styled city pills with the translucent rounded forecast-card treatment.
 - Restyled flip-clock cards and added matching half-width weather and two-line date pills below them.
+- Enlarged the digital clock in a translucent accent pill and gave it the same split weather/date footer layout.
 
 ## 0.0.3 - 2026-12-27
 
