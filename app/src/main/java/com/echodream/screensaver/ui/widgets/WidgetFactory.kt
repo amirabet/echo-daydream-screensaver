@@ -7,15 +7,11 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.text.Spannable
-import android.text.SpannableString
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.echodream.screensaver.data.ColumnConfig
@@ -37,7 +33,7 @@ class WidgetHolder(
     val widgetType: WidgetType? = null,
     val analogClock: AnalogClockView? = null,
     val flipClock: FlipClockView? = null,
-    val calendarGrid: TextView? = null,
+    val calendarGrid: CalendarGridView? = null,
     val dateText: TextView? = null
 )
 
@@ -280,6 +276,88 @@ class FlipClockView(context: Context) : View(context) {
     }
 }
 
+class CalendarGridView(
+    context: Context,
+    private val accentColor: Int,
+    private val primaryTextColor: Int,
+    private val secondaryTextColor: Int,
+    private val typeface: Typeface
+) : View(context) {
+    private val month = Calendar.getInstance(Locale("es", "ES")).apply {
+        firstDayOfWeek = Calendar.MONDAY
+    }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        this.typeface = Typeface.create(typeface, Typeface.BOLD)
+    }
+    private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accentColor
+    }
+
+    fun setMonth(value: Calendar) {
+        month.timeInMillis = value.timeInMillis
+        month.firstDayOfWeek = Calendar.MONDAY
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val monthStart = month.clone() as Calendar
+        monthStart.set(Calendar.DAY_OF_MONTH, 1)
+        val leadingDays = (monthStart.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
+        val daysInMonth = monthStart.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val weekCount = (leadingDays + daysInMonth + 6) / 7
+        val cellWidth = width / 7f
+        val headerHeight = minOf(height * 0.2f, sp(36f))
+        val rowHeight = (height - headerHeight) / weekCount
+        val labels = arrayOf("lu", "ma", "mi", "ju", "vi", "sá", "do")
+
+        textPaint.textSize = minOf(sp(16f), cellWidth * 0.62f)
+        textPaint.color = secondaryTextColor
+        val headerBaseline = centeredBaseline(headerHeight / 2f)
+        labels.forEachIndexed { column, label ->
+            canvas.drawText(label, (column + 0.5f) * cellWidth, headerBaseline, textPaint)
+        }
+
+        val today = Calendar.getInstance()
+        val isCurrentMonth =
+            monthStart.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+                monthStart.get(Calendar.MONTH) == today.get(Calendar.MONTH)
+        val todayNumber = today.get(Calendar.DAY_OF_MONTH)
+        textPaint.textSize = minOf(sp(22f), cellWidth * 0.56f, rowHeight * 0.68f)
+
+        for (day in 1..daysInMonth) {
+            val cellIndex = leadingDays + day - 1
+            val column = cellIndex % 7
+            val row = cellIndex / 7
+            val centerX = (column + 0.5f) * cellWidth
+            val centerY = headerHeight + (row + 0.5f) * rowHeight
+            if (isCurrentMonth && day == todayNumber) {
+                canvas.drawCircle(centerX, centerY, minOf(cellWidth, rowHeight) * 0.37f, highlightPaint)
+                textPaint.color = Color.WHITE
+            } else {
+                textPaint.color = if (column >= 5) {
+                    Color.argb(
+                        150,
+                        Color.red(secondaryTextColor),
+                        Color.green(secondaryTextColor),
+                        Color.blue(secondaryTextColor)
+                    )
+                } else {
+                    primaryTextColor
+                }
+            }
+            canvas.drawText(day.toString(), centerX, centeredBaseline(centerY), textPaint)
+        }
+    }
+
+    private fun centeredBaseline(centerY: Float): Float =
+        centerY - (textPaint.ascent() + textPaint.descent()) / 2f
+
+    private fun sp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
+}
+
 object WidgetFactory {
 
     fun nextWidgetType(current: WidgetType, hasCity: Boolean): WidgetType {
@@ -435,46 +513,79 @@ object WidgetFactory {
 
             WidgetType.CALENDAR -> {
                 val cal = Calendar.getInstance(Locale.US).apply { firstDayOfWeek = Calendar.MONDAY }
+                val spanish = Locale("es", "ES")
                 val header = TextView(context).apply {
-                    text = SimpleDateFormat("MMMM yyyy", Locale("es", "ES")).format(cal.time)
-                    textSize = 28f
-                    setTextColor(palette.primaryText)
-                    this.typeface = typeface
-                    gravity = Gravity.CENTER
+                    text = SimpleDateFormat("MMMM yyyy", spanish).format(cal.time).uppercase(spanish)
+                    textSize = 25f
+                    setTextColor(palette.accent)
+                    this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                    gravity = Gravity.CENTER_VERTICAL
                 }
-                val grid = TextView(context).apply {
-                    text = buildCalendarGrid(cal, palette.accent)
-                    textSize = 22f
-                    setTextColor(palette.secondaryText)
-                    setTypeface(Typeface.MONOSPACE)
-                    gravity = Gravity.CENTER
+                val grid = CalendarGridView(
+                    context,
+                    palette.accent,
+                    palette.primaryText,
+                    palette.secondaryText,
+                    typeface
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        0,
+                        1f
+                    )
                 }
-                container.addView(header)
-                container.addView(grid)
+                val headerRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                headerRow.addView(
+                    header,
+                    LinearLayout.LayoutParams(
+                        0,
+                        (52 * context.resources.displayMetrics.density).toInt(),
+                        1f
+                    )
+                )
                 if (enableCalendarNav) {
-                    val navRow = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER
-                        topMargin(this, 16)
-                    }
-                    val prev = Button(context).apply { text = "<" }
-                    val next = Button(context).apply { text = ">" }
                     var offset = 0
                     fun refresh() {
-                        val c = Calendar.getInstance(Locale.US).apply {
-                            firstDayOfWeek = Calendar.MONDAY
-                            time = cal.time
-                            add(Calendar.MONTH, offset)
-                        }
-                        header.text = SimpleDateFormat("MMMM yyyy", Locale("es", "ES")).format(c.time)
-                        grid.text = buildCalendarGrid(c, palette.accent)
+                        val displayedMonth = cal.clone() as Calendar
+                        displayedMonth.add(Calendar.MONTH, offset)
+                        header.text = SimpleDateFormat("MMMM yyyy", spanish)
+                            .format(displayedMonth.time)
+                            .uppercase(spanish)
+                        grid.setMonth(displayedMonth)
                     }
-                    prev.setOnClickListener { offset--; refresh() }
-                    next.setOnClickListener { offset++; refresh() }
-                    navRow.addView(prev)
-                    navRow.addView(next)
-                    container.addView(navRow)
+                    val arrowSize = (48 * context.resources.displayMetrics.density).toInt()
+                    val previous = TextView(context).apply {
+                        text = "‹"
+                        textSize = 38f
+                        setTextColor(palette.primaryText)
+                        this.typeface = typeface
+                        gravity = Gravity.CENTER
+                        contentDescription = "Previous month"
+                        setOnClickListener {
+                            offset--
+                            refresh()
+                        }
+                    }
+                    val next = TextView(context).apply {
+                        text = "›"
+                        textSize = 38f
+                        setTextColor(palette.primaryText)
+                        this.typeface = typeface
+                        gravity = Gravity.CENTER
+                        contentDescription = "Next month"
+                        setOnClickListener {
+                            offset++
+                            refresh()
+                        }
+                    }
+                    headerRow.addView(previous, arrowSize, arrowSize)
+                    headerRow.addView(next, arrowSize, arrowSize)
                 }
+                container.addView(headerRow)
+                container.addView(grid)
                 WidgetHolder(
                     container,
                     clockText = header,
@@ -567,57 +678,6 @@ object WidgetFactory {
             output.format(input.parse(date)!!)
         }.getOrElse { date.takeLast(5).replace('-', '/') }
         return parsed
-    }
-
-    private fun buildCalendarGrid(calendar: Calendar, accentColor: Int): CharSequence {
-        val now = Calendar.getInstance(Locale.US).apply { firstDayOfWeek = Calendar.MONDAY }
-        val monthStart = calendar.clone() as Calendar
-        monthStart.set(Calendar.DAY_OF_MONTH, 1)
-        val leadingDays = (monthStart.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
-        val daysInMonth = monthStart.getActualMaximum(Calendar.DAY_OF_MONTH)
-        val text = StringBuilder("L  M  X  J  V  S  D\n")
-        repeat(leadingDays) { text.append("   ") }
-
-        var highlightStart = -1
-        var highlightLength = 0
-        val sameMonthAsNow =
-            monthStart.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
-                monthStart.get(Calendar.MONTH) == now.get(Calendar.MONTH)
-        val currentDay = now.get(Calendar.DAY_OF_MONTH)
-        var dayOfWeek = leadingDays
-
-        for (day in 1..daysInMonth) {
-            val start = text.length
-            text.append(String.format(Locale.ENGLISH, "%2d", day)).append(" ")
-            if (sameMonthAsNow && day == currentDay) {
-                highlightStart = start
-                highlightLength = 2
-            }
-            dayOfWeek++
-            if (dayOfWeek % 7 == 0) text.append('\n')
-        }
-
-        val spannable = SpannableString(text.toString())
-        if (highlightStart >= 0) {
-            spannable.setSpan(
-                ForegroundColorSpan(accentColor),
-                highlightStart,
-                highlightStart + highlightLength,
-                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
-            spannable.setSpan(
-                StyleSpan(android.graphics.Typeface.BOLD),
-                highlightStart,
-                highlightStart + highlightLength,
-                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
-        }
-        return spannable
-    }
-
-    private fun topMargin(v: View, dp: Int) {
-        val px = (dp * v.resources.displayMetrics.density).toInt()
-        v.setPadding(v.paddingLeft, px, v.paddingRight, v.paddingBottom)
     }
 
     private fun resolveTypeface(option: FontFamilyOption): Typeface = when (option) {

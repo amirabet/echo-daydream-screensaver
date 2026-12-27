@@ -6,6 +6,7 @@
 - Added ten selectable color palettes and an animated conical gradient with moving radial mesh highlights, dithering, and optional pixel shifting.
 - Added configurable digital, analog, flip-clock, calendar, current-weather, and weekly-weather widgets in independent columns.
 - Implemented live clocks, a split-flap flip clock with animated digit changes, Spanish date/time formatting, generated Monday-first calendars, current-day highlighting, and optional month navigation.
+- Restyled the calendar with a bold accent month heading, compact month arrows, Spanish weekday labels, and a circular highlight for today.
 - Added long-press widget cycling (digital → analog → flip → calendar); weather widgets are included when a city is configured. The selected widget is saved.
 - Added Open-Meteo city search, current conditions, weekly forecasts, 30-minute refreshes, weather caching, and offline/error states.
 - Added drawable weather icons for WMO conditions, including day/night variants and offline, no-data, and unknown states; supports color, monochrome, and inverted monochrome filters.
