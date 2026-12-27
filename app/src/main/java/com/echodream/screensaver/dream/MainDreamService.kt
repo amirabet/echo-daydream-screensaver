@@ -104,14 +104,8 @@ class MainDreamService : DreamService(), LifecycleOwner {
         vb.backgroundContainer.removeAllViews()
         vb.backgroundContainer.addView(bg)
 
-        leftHolder = WidgetFactory.create(this, config.leftColumn, palette, config.enableCalendarNavigation).also {
-            vb.leftColumnContainer.removeAllViews()
-            vb.leftColumnContainer.addView(it.root)
-        }
-        rightHolder = WidgetFactory.create(this, config.rightColumn, palette, config.enableCalendarNavigation).also {
-            vb.rightColumnContainer.removeAllViews()
-            vb.rightColumnContainer.addView(it.root)
-        }
+        renderWidget(isLeft = true)
+        renderWidget(isLeft = false)
 
         applyImmersiveMode()
     }
@@ -126,17 +120,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
         scheduleInactivityDim()
         if (config.enablePixelShift) handler.post(pixelShiftRunnable)
 
-        val city = config.city
-        if (config.requiresWeather() && city != null) {
-            weatherJob = lifecycleScope.launch {
-                while (true) {
-                    val result = weatherClient.fetchWeather(city)
-                    leftHolder?.let { WidgetFactory.bindWeather(it, result) }
-                    rightHolder?.let { WidgetFactory.bindWeather(it, result) }
-                    delay(30 * 60 * 1000L)
-                }
-            }
-        }
+        startWeatherUpdates()
     }
 
     override fun onDreamingStopped() {
@@ -178,5 +162,47 @@ class MainDreamService : DreamService(), LifecycleOwner {
         val params = window?.attributes
         params?.screenBrightness = brightness
         window?.attributes = params
+    }
+
+    private fun renderWidget(isLeft: Boolean) {
+        val vb = binding ?: return
+        val columnConfig = if (isLeft) config.leftColumn else config.rightColumn
+        val holder = WidgetFactory.create(
+            this,
+            columnConfig,
+            PaletteCatalog.get(config.paletteId),
+            config.enableCalendarNavigation
+        )
+        WidgetFactory.setLongPressListener(holder) { cycleWidget(isLeft) }
+        val container = if (isLeft) vb.leftColumnContainer else vb.rightColumnContainer
+        container.removeAllViews()
+        container.addView(holder.root)
+        if (isLeft) leftHolder = holder else rightHolder = holder
+    }
+
+    private fun cycleWidget(isLeft: Boolean) {
+        val currentColumn = if (isLeft) config.leftColumn else config.rightColumn
+        val nextType = WidgetFactory.nextWidgetType(currentColumn.widgetType, config.city != null)
+        val nextColumn = currentColumn.copy(widgetType = nextType)
+        config = if (isLeft) config.copy(leftColumn = nextColumn) else config.copy(rightColumn = nextColumn)
+        preferences.save(config)
+        renderWidget(isLeft)
+        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            startWeatherUpdates()
+        }
+    }
+
+    private fun startWeatherUpdates() {
+        weatherJob?.cancel()
+        val city = config.city ?: return
+        if (!config.requiresWeather()) return
+        weatherJob = lifecycleScope.launch {
+            while (true) {
+                val result = weatherClient.fetchWeather(city)
+                leftHolder?.let { WidgetFactory.bindWeather(it, result) }
+                rightHolder?.let { WidgetFactory.bindWeather(it, result) }
+                delay(30 * 60 * 1000L)
+            }
+        }
     }
 }

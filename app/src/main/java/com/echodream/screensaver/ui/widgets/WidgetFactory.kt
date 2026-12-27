@@ -12,6 +12,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -125,6 +126,37 @@ class FlipClockView(context: Context, private val primaryColor: Int) : TextView(
 }
 
 object WidgetFactory {
+
+    fun nextWidgetType(current: WidgetType, hasCity: Boolean): WidgetType {
+        val types = listOf(
+            WidgetType.DIGITAL_CLOCK,
+            WidgetType.ANALOG_CLOCK,
+            WidgetType.FLIP_CLOCK,
+            WidgetType.CALENDAR,
+            WidgetType.CURRENT_WEATHER,
+            WidgetType.WEEKLY_WEATHER
+        ).filter {
+            hasCity || (it != WidgetType.CURRENT_WEATHER && it != WidgetType.WEEKLY_WEATHER)
+        }
+        val currentIndex = types.indexOf(current)
+        return types[(currentIndex + 1) % types.size]
+    }
+
+    fun setLongPressListener(holder: WidgetHolder, onLongPress: () -> Unit) {
+        fun attach(view: View) {
+            view.setOnLongClickListener {
+                onLongPress()
+                true
+            }
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) {
+                    attach(view.getChildAt(index))
+                }
+            }
+        }
+
+        attach(holder.root)
+    }
 
     fun create(
         context: Context,

@@ -9,6 +9,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.echodream.screensaver.data.DreamConfig
 import com.echodream.screensaver.data.DreamPreferences
 import com.echodream.screensaver.data.PaletteCatalog
 import com.echodream.screensaver.databinding.DreamMainBinding
@@ -23,6 +24,9 @@ import java.util.Date
 
 class PreviewActivity : AppCompatActivity() {
     private lateinit var binding: DreamMainBinding
+    private lateinit var config: DreamConfig
+    private lateinit var preferences: DreamPreferences
+    private lateinit var weatherClient: OpenMeteoClient
     private var gradientView: GradientBackgroundView? = null
     private var leftHolder: WidgetHolder? = null
     private var rightHolder: WidgetHolder? = null
@@ -52,7 +56,9 @@ class PreviewActivity : AppCompatActivity() {
         setContentView(binding.root)
         applyImmersiveMode()
 
-        val config = DreamPreferences(this).load()
+        preferences = DreamPreferences(this)
+        config = preferences.load()
+        weatherClient = OpenMeteoClient(this)
         dayBrightnessPercent = config.dayBrightnessPercent
         nightBrightnessPercent = config.nightBrightnessPercent
         setBrightness(dayBrightnessPercent)
@@ -72,30 +78,13 @@ class PreviewActivity : AppCompatActivity() {
         binding.backgroundContainer.addView(gradientView)
         gradientView?.startAnimation()
 
-        leftHolder = WidgetFactory.create(this, config.leftColumn, palette, config.enableCalendarNavigation).also {
-            binding.leftColumnContainer.removeAllViews()
-            binding.leftColumnContainer.addView(it.root)
-        }
-        rightHolder = WidgetFactory.create(this, config.rightColumn, palette, config.enableCalendarNavigation).also {
-            binding.rightColumnContainer.removeAllViews()
-            binding.rightColumnContainer.addView(it.root)
-        }
+        renderWidget(isLeft = true)
+        renderWidget(isLeft = false)
 
         handler.post(clockRunnable)
         lowBrightness = false
         scheduleInactivityDim()
-        val city = config.city
-        if (config.requiresWeather() && city != null) {
-            val weatherClient = OpenMeteoClient(this)
-            weatherJob = lifecycleScope.launch {
-                while (true) {
-                    val result = weatherClient.fetchWeather(city)
-                    leftHolder?.let { WidgetFactory.bindWeather(it, result) }
-                    rightHolder?.let { WidgetFactory.bindWeather(it, result) }
-                    delay(30 * 60 * 1_000L)
-                }
-            }
-        }
+        startWeatherUpdates()
     }
 
     override fun onDestroy() {
@@ -131,5 +120,44 @@ class PreviewActivity : AppCompatActivity() {
         val params = window.attributes
         params.screenBrightness = brightness
         window.attributes = params
+    }
+
+    private fun renderWidget(isLeft: Boolean) {
+        val columnConfig = if (isLeft) config.leftColumn else config.rightColumn
+        val holder = WidgetFactory.create(
+            this,
+            columnConfig,
+            PaletteCatalog.get(config.paletteId),
+            config.enableCalendarNavigation
+        )
+        WidgetFactory.setLongPressListener(holder) { cycleWidget(isLeft) }
+        val container = if (isLeft) binding.leftColumnContainer else binding.rightColumnContainer
+        container.removeAllViews()
+        container.addView(holder.root)
+        if (isLeft) leftHolder = holder else rightHolder = holder
+    }
+
+    private fun cycleWidget(isLeft: Boolean) {
+        val currentColumn = if (isLeft) config.leftColumn else config.rightColumn
+        val nextType = WidgetFactory.nextWidgetType(currentColumn.widgetType, config.city != null)
+        val nextColumn = currentColumn.copy(widgetType = nextType)
+        config = if (isLeft) config.copy(leftColumn = nextColumn) else config.copy(rightColumn = nextColumn)
+        preferences.save(config)
+        renderWidget(isLeft)
+        startWeatherUpdates()
+    }
+
+    private fun startWeatherUpdates() {
+        weatherJob?.cancel()
+        val city = config.city ?: return
+        if (!config.requiresWeather()) return
+        weatherJob = lifecycleScope.launch {
+            while (true) {
+                val result = weatherClient.fetchWeather(city)
+                leftHolder?.let { WidgetFactory.bindWeather(it, result) }
+                rightHolder?.let { WidgetFactory.bindWeather(it, result) }
+                delay(30 * 60 * 1_000L)
+            }
+        }
     }
 }

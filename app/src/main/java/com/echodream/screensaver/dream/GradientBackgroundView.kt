@@ -13,7 +13,6 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import com.echodream.screensaver.data.DreamPalette
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.sin
 
 class GradientBackgroundView(
@@ -72,27 +71,64 @@ class GradientBackgroundView(
         sweepPaint.shader = SweepGradient(sweepCx, sweepCy, sweepColors, sweepPositions).apply {
             setLocalMatrix(sweepMatrix)
         }
+        sweepPaint.alpha = 150
         canvas.drawRect(0f, 0f, w, h, sweepPaint)
 
         val angle = phase * Math.PI * 2.0
-        val meshCx = w * (0.5f + 0.22f * cos(angle).toFloat())
-        val meshCy = h * (0.5f + 0.18f * sin(angle).toFloat())
-        val radius = hypot(w.toDouble(), h.toDouble()).toFloat().coerceAtLeast(1f) * 0.55f
-
-        val meshHighlight = Color.argb(
-            135,
-            Color.red(c2),
-            Color.green(c2),
-            Color.blue(c2)
-        )
-        meshPaint.shader = RadialGradient(
-            meshCx,
-            meshCy,
+        val shortSide = minOf(w, h).coerceAtLeast(1f)
+        val radius = shortSide * 0.72f
+        drawMeshBlob(
+            canvas,
+            w * (0.25f + 0.12f * cos(angle).toFloat()),
+            h * (0.30f + 0.10f * sin(angle).toFloat()),
             radius,
-            intArrayOf(meshHighlight, Color.TRANSPARENT),
+            c1,
+            185,
+            w,
+            h
+        )
+        drawMeshBlob(
+            canvas,
+            w * (0.76f + 0.11f * cos(angle + 2.1).toFloat()),
+            h * (0.66f + 0.10f * sin(angle + 2.1).toFloat()),
+            radius,
+            c2,
+            175,
+            w,
+            h
+        )
+        drawMeshBlob(
+            canvas,
+            w * (0.50f + 0.18f * cos(angle + 4.2).toFloat()),
+            h * (0.78f + 0.08f * sin(angle + 4.2).toFloat()),
+            radius,
+            palette.accent,
+            145,
+            w,
+            h
+        )
+    }
+
+    private fun drawMeshBlob(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        color: Int,
+        alpha: Int,
+        width: Float,
+        height: Float
+    ) {
+        val highlight = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+        meshPaint.alpha = 255
+        meshPaint.shader = RadialGradient(
+            cx,
+            cy,
+            radius,
+            intArrayOf(highlight, Color.TRANSPARENT),
             floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP
         )
-        canvas.drawRect(0f, 0f, w, h, meshPaint)
+        canvas.drawRect(0f, 0f, width, height, meshPaint)
     }
 }
