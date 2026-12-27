@@ -983,7 +983,7 @@ object WidgetFactory {
                 val digitalClock = TextView(context).apply {
                     text = "00:00"
                     textSize = 96f
-                    setTextColor(darkenedAccent(palette))
+                    setTextColor(palette.primaryText)
                     this.typeface = typeface
                     gravity = Gravity.CENTER
                     maxLines = 1

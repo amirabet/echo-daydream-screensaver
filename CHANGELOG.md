@@ -5,9 +5,10 @@
 - Matched the flip, digital, and analog clock top positions with a shared inset.
 - Changed flip-clock digits to use the selected palette accent color, matching widget titles.
 - Increased flip-clock card translucency while retaining theme-specific surfaces and borders.
-- Darkened light-mode digital and flip digits with a palette-tinted accent and raised their layouts for consistent top alignment.
+- Darkened light-mode flip digits with a palette-tinted accent and raised their layouts for consistent top alignment.
 - Raised the analog dial to the widget's inner top edge and added a small accent-colored digital time inside the sphere.
-- Raised the digital clock to the widget's inner top edge and tinted its digits with the darkened palette accent.
+- Raised the digital clock to the widget's inner top edge.
+- Restored digital clock digits to the palette's primary text color.
 - Changed the Current Weather widget title to “EL TIEMPO AHORA”.
 - Cached weather results for 10 minutes and kept the weather refresh loop running across widget changes.
 - Retried failed weather refreshes with exponential backoff from 1 minute to a 10-minute maximum.
