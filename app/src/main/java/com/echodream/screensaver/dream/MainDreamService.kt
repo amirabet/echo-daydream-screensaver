@@ -40,6 +40,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
     private var leftHolder: WidgetHolder? = null
     private var rightHolder: WidgetHolder? = null
     private var weatherJob: Job? = null
+    private var lowBrightness = false
 
     private val handler = Handler(Looper.getMainLooper())
     private var shiftStep = 0
@@ -66,11 +67,16 @@ class MainDreamService : DreamService(), LifecycleOwner {
         }
     }
 
+    private val inactivityRunnable = Runnable {
+        lowBrightness = true
+        setBrightness(config.nightBrightnessPercent)
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
 
-        isInteractive = false
+        isInteractive = true
         isFullscreen = true
 
         preferences = DreamPreferences(this)
@@ -82,6 +88,17 @@ class MainDreamService : DreamService(), LifecycleOwner {
         setContentView(vb.root)
 
         val palette = PaletteCatalog.get(config.paletteId)
+        setBrightness(config.dayBrightnessPercent)
+        vb.root.setOnClickListener {
+            if (lowBrightness) {
+                lowBrightness = false
+                setBrightness(config.dayBrightnessPercent)
+                scheduleInactivityDim()
+            } else {
+                setBrightness(config.dayBrightnessPercent)
+                finish()
+            }
+        }
         val bg = GradientBackgroundView(this, palette, config.enableDithering)
         gradientView = bg
         vb.backgroundContainer.removeAllViews()
@@ -104,6 +121,9 @@ class MainDreamService : DreamService(), LifecycleOwner {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         gradientView?.startAnimation()
         handler.post(clockRunnable)
+        lowBrightness = false
+        setBrightness(config.dayBrightnessPercent)
+        scheduleInactivityDim()
         if (config.enablePixelShift) handler.post(pixelShiftRunnable)
 
         val city = config.city
@@ -124,6 +144,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
         weatherJob?.cancel()
         handler.removeCallbacksAndMessages(null)
         gradientView?.stopAnimation()
+        setBrightness(config.dayBrightnessPercent)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
     }
 
@@ -145,5 +166,17 @@ class MainDreamService : DreamService(), LifecycleOwner {
             decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         }
+    }
+
+    private fun scheduleInactivityDim() {
+        handler.removeCallbacks(inactivityRunnable)
+        handler.postDelayed(inactivityRunnable, 60_000L)
+    }
+
+    private fun setBrightness(percent: Int) {
+        val brightness = percent.coerceIn(1, 100) / 100f
+        val params = window?.attributes
+        params?.screenBrightness = brightness
+        window?.attributes = params
     }
 }

@@ -49,7 +49,9 @@ data class DreamConfig(
     val city: CityConfig? = null,
     val enableCalendarNavigation: Boolean = false,
     val enablePixelShift: Boolean = true,
-    val enableDithering: Boolean = true
+    val enableDithering: Boolean = true,
+    val dayBrightnessPercent: Int = 50,
+    val nightBrightnessPercent: Int = 10
 ) {
     fun requiresWeather(): Boolean {
         val cols = listOf(leftColumn, rightColumn)

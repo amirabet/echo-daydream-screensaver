@@ -3,6 +3,7 @@ package com.echodream.screensaver.ui.settings
 import android.content.Intent
 import android.os.Bundle
 import android.widget.ArrayAdapter
+import android.widget.SeekBar
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -38,6 +39,7 @@ class SettingsActivity : AppCompatActivity() {
 
         setupSpinners(current)
         bindValues(current)
+        setupBrightnessControls()
 
         binding.btnSearchCity.setOnClickListener {
             val q = binding.inputCityQuery.text.toString()
@@ -102,6 +104,27 @@ class SettingsActivity : AppCompatActivity() {
         binding.cbCalendarNav.isChecked = current.enableCalendarNavigation
         binding.cbPixelShift.isChecked = current.enablePixelShift
         binding.cbDithering.isChecked = current.enableDithering
+        binding.seekDayBrightness.progress = current.dayBrightnessPercent
+        binding.tvDayBrightness.text = "Day brightness: ${current.dayBrightnessPercent}%"
+        binding.seekNightBrightness.progress = current.nightBrightnessPercent
+        binding.tvNightBrightness.text = "Night brightness: ${current.nightBrightnessPercent}%"
+    }
+
+    private fun setupBrightnessControls() {
+        binding.seekDayBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                binding.tvDayBrightness.text = "Day brightness: $progress%"
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+        })
+        binding.seekNightBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                binding.tvNightBrightness.text = "Night brightness: $progress%"
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+        })
     }
 
     private fun saveConfig(): Boolean {
@@ -122,7 +145,9 @@ class SettingsActivity : AppCompatActivity() {
             city = selectedCity,
             enableCalendarNavigation = binding.cbCalendarNav.isChecked,
             enablePixelShift = binding.cbPixelShift.isChecked,
-            enableDithering = binding.cbDithering.isChecked
+            enableDithering = binding.cbDithering.isChecked,
+            dayBrightnessPercent = binding.seekDayBrightness.progress.coerceAtLeast(1),
+            nightBrightnessPercent = binding.seekNightBrightness.progress.coerceAtLeast(1)
         )
 
         if (config.requiresWeather() && config.city == null) {

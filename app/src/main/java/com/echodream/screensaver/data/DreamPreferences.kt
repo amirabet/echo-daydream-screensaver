@@ -25,7 +25,9 @@ class DreamPreferences(context: Context) {
             city = city,
             enableCalendarNavigation = prefs.getBoolean(KEY_CALENDAR_NAV, false),
             enablePixelShift = prefs.getBoolean(KEY_PIXEL_SHIFT, true),
-            enableDithering = prefs.getBoolean(KEY_DITHERING, true)
+            enableDithering = prefs.getBoolean(KEY_DITHERING, true),
+            dayBrightnessPercent = prefs.getInt(KEY_DAY_BRIGHTNESS, 50).coerceIn(1, 100),
+            nightBrightnessPercent = prefs.getInt(KEY_NIGHT_BRIGHTNESS, 10).coerceIn(1, 100)
         )
     }
 
@@ -46,6 +48,8 @@ class DreamPreferences(context: Context) {
             putBoolean(KEY_CALENDAR_NAV, config.enableCalendarNavigation)
             putBoolean(KEY_PIXEL_SHIFT, config.enablePixelShift)
             putBoolean(KEY_DITHERING, config.enableDithering)
+            putInt(KEY_DAY_BRIGHTNESS, config.dayBrightnessPercent.coerceIn(1, 100))
+            putInt(KEY_NIGHT_BRIGHTNESS, config.nightBrightnessPercent.coerceIn(1, 100))
             apply()
         }
     }
@@ -89,6 +93,8 @@ class DreamPreferences(context: Context) {
         private const val KEY_CALENDAR_NAV = "calendar_nav"
         private const val KEY_PIXEL_SHIFT = "pixel_shift"
         private const val KEY_DITHERING = "dithering"
+        private const val KEY_DAY_BRIGHTNESS = "day_brightness"
+        private const val KEY_NIGHT_BRIGHTNESS = "night_brightness"
         private const val PREFIX_LEFT = "left"
         private const val PREFIX_RIGHT = "right"
     }

@@ -135,6 +135,36 @@
             android:text="Enable gradient dithering"
             android:textColor="#E2E8F0" />
 
+        <TextView
+            android:id="@+id/tv_day_brightness"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Day brightness: 50%"
+            android:textColor="#CBD5E1" />
+
+        <SeekBar
+            android:id="@+id/seek_day_brightness"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:progress="50" />
+
+        <TextView
+            android:id="@+id/tv_night_brightness"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Night brightness: 10%"
+            android:textColor="#CBD5E1" />
+
+        <SeekBar
+            android:id="@+id/seek_night_brightness"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:progress="10" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

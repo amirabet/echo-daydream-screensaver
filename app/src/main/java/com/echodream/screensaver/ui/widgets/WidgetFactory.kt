@@ -52,7 +52,7 @@ class AnalogClockView(context: Context, private val accentColor: Int) : View(con
         hour = calendar.get(Calendar.HOUR)
         minute = calendar.get(Calendar.MINUTE)
         second = calendar.get(Calendar.SECOND)
-        dateText = SimpleDateFormat("EEE, dd MMM", Locale.ENGLISH).format(now)
+        dateText = SimpleDateFormat("EEE, d MMM", Locale("es", "ES")).format(now)
         invalidate()
     }
 
@@ -119,7 +119,7 @@ class FlipClockView(context: Context, private val primaryColor: Int) : TextView(
     }
 
     fun setTime(now: Date) {
-        text = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(now)
+        text = SimpleDateFormat("HH:mm", Locale("es", "ES")).format(now)
         invalidate()
     }
 }
@@ -162,6 +162,7 @@ object WidgetFactory {
                     setTextColor(palette.secondaryText)
                     this.typeface = typeface
                     gravity = Gravity.CENTER
+                    visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
                 }
 
                 if (config.widgetType == WidgetType.FLIP_CLOCK) {
@@ -176,12 +177,11 @@ object WidgetFactory {
                     container.addView(dateText)
                     container.addView(icon)
                     container.addView(status)
-                    WidgetHolder(
+                    return WidgetHolder(
                         container,
                         icon,
                         status,
-                        dateText,
-                        config.widgetType,
+                        widgetType = config.widgetType,
                         flipClock = flipClock,
                         dateText = dateText
                     )
@@ -249,7 +249,7 @@ object WidgetFactory {
             WidgetType.CALENDAR -> {
                 val cal = Calendar.getInstance(Locale.US).apply { firstDayOfWeek = Calendar.MONDAY }
                 val header = TextView(context).apply {
-                    text = SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(cal.time)
+                    text = SimpleDateFormat("MMMM yyyy", Locale("es", "ES")).format(cal.time)
                     textSize = 28f
                     setTextColor(palette.primaryText)
                     this.typeface = typeface
@@ -279,7 +279,7 @@ object WidgetFactory {
                             time = cal.time
                             add(Calendar.MONTH, offset)
                         }
-                        header.text = SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(c.time)
+                        header.text = SimpleDateFormat("MMMM yyyy", Locale("es", "ES")).format(c.time)
                         grid.text = buildCalendarGrid(c, palette.accent)
                     }
                     prev.setOnClickListener { offset--; refresh() }
@@ -323,8 +323,9 @@ object WidgetFactory {
     }
 
     fun bindClock(holder: WidgetHolder, now: Date = Date()) {
-        val fmt = SimpleDateFormat("HH:mm", Locale.ENGLISH)
-        val dateFmt = SimpleDateFormat("EEE, dd MMM", Locale.ENGLISH)
+        val spanish = Locale("es", "ES")
+        val fmt = SimpleDateFormat("HH:mm", spanish)
+        val dateFmt = SimpleDateFormat("EEE, d MMM", spanish)
 
         when (holder.widgetType) {
             WidgetType.ANALOG_CLOCK -> holder.analogClock?.setTime(now)
@@ -375,7 +376,7 @@ object WidgetFactory {
     private fun formatForecastDate(date: String): String {
         val parsed = runCatching {
             val input = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            val output = SimpleDateFormat("EEE", Locale.ENGLISH)
+            val output = SimpleDateFormat("EEE", Locale("es", "ES"))
             output.format(input.parse(date)!!)
         }.getOrElse { date.takeLast(5).replace('-', '/') }
         return parsed
@@ -387,7 +388,7 @@ object WidgetFactory {
         monthStart.set(Calendar.DAY_OF_MONTH, 1)
         val leadingDays = (monthStart.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
         val daysInMonth = monthStart.getActualMaximum(Calendar.DAY_OF_MONTH)
-        val text = StringBuilder("Mo Tu We Th Fr Sa Su\n")
+        val text = StringBuilder("L  M  X  J  V  S  D\n")
         repeat(leadingDays) { text.append("   ") }
 
         var highlightStart = -1

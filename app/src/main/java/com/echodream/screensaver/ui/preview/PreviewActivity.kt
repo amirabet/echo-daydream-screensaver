@@ -28,6 +28,9 @@ class PreviewActivity : AppCompatActivity() {
     private var rightHolder: WidgetHolder? = null
     private var weatherJob: Job? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var lowBrightness = false
+    private var dayBrightnessPercent = 50
+    private var nightBrightnessPercent = 10
 
     private val clockRunnable = object : Runnable {
         override fun run() {
@@ -38,6 +41,11 @@ class PreviewActivity : AppCompatActivity() {
         }
     }
 
+    private val inactivityRunnable = Runnable {
+        lowBrightness = true
+        setBrightness(nightBrightnessPercent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = DreamMainBinding.inflate(layoutInflater)
@@ -45,6 +53,19 @@ class PreviewActivity : AppCompatActivity() {
         applyImmersiveMode()
 
         val config = DreamPreferences(this).load()
+        dayBrightnessPercent = config.dayBrightnessPercent
+        nightBrightnessPercent = config.nightBrightnessPercent
+        setBrightness(dayBrightnessPercent)
+        binding.dreamRoot.setOnClickListener {
+            if (lowBrightness) {
+                lowBrightness = false
+                setBrightness(dayBrightnessPercent)
+                scheduleInactivityDim()
+            } else {
+                setBrightness(dayBrightnessPercent)
+                finish()
+            }
+        }
         val palette = PaletteCatalog.get(config.paletteId)
         gradientView = GradientBackgroundView(this, palette, config.enableDithering)
         binding.backgroundContainer.removeAllViews()
@@ -61,6 +82,8 @@ class PreviewActivity : AppCompatActivity() {
         }
 
         handler.post(clockRunnable)
+        lowBrightness = false
+        scheduleInactivityDim()
         val city = config.city
         if (config.requiresWeather() && city != null) {
             val weatherClient = OpenMeteoClient(this)
@@ -79,6 +102,7 @@ class PreviewActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
         weatherJob?.cancel()
         gradientView?.stopAnimation()
+        setBrightness(dayBrightnessPercent)
         super.onDestroy()
     }
 
@@ -95,5 +119,17 @@ class PreviewActivity : AppCompatActivity() {
                     View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         }
+    }
+
+    private fun scheduleInactivityDim() {
+        handler.removeCallbacks(inactivityRunnable)
+        handler.postDelayed(inactivityRunnable, 60_000L)
+    }
+
+    private fun setBrightness(percent: Int) {
+        val brightness = percent.coerceIn(1, 100) / 100f
+        val params = window.attributes
+        params.screenBrightness = brightness
+        window.attributes = params
     }
 }
