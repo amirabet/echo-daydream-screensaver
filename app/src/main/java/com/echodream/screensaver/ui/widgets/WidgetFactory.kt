@@ -77,9 +77,13 @@ class AnalogClockView(context: Context, private val palette: DreamPalette) : Vie
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
-        val cy = height / 2f
-        val radius = minOf(width, height) * 0.46f
         val density = resources.displayMetrics.density
+        val topInset = density * 24f
+        val radius = minOf(
+            width * 0.42f,
+            (height - topInset).coerceAtLeast(1f) * 0.46f
+        )
+        val cy = topInset + radius
 
         paint.style = Paint.Style.FILL
         paint.color = colorWithAlpha(palette.accent, 48)
@@ -143,7 +147,7 @@ class FlipClockView(
     private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = colorWithAlpha(
             if (darkStyle) palette.defaultCardBg else palette.primaryText,
-            if (darkStyle) 224 else 232
+            190
         )
     }
     private val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -215,7 +219,7 @@ class FlipClockView(
         val cardWidth = cardHeight * 0.82f
         val totalWidth = cardWidth * 2f + gap
         val startX = (width - totalWidth) / 2f
-        val top = (height - cardHeight) / 2f
+        val top = (height - cardHeight) * 0.18f
         val leftHour = startX
         val leftMinute = leftHour + cardWidth + gap
         val radius = cardHeight * 0.075f
@@ -953,8 +957,8 @@ object WidgetFactory {
                     FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.WRAP_CONTENT,
                         FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.CENTER
-                    )
+                        Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    ).apply { topMargin = dp(context, 32) }
                 )
                 container.addView(
                     digitalClockArea,
