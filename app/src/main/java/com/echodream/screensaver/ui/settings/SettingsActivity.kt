@@ -15,7 +15,7 @@ import com.echodream.screensaver.data.PaletteCatalog
 import com.echodream.screensaver.data.WeatherIconMode
 import com.echodream.screensaver.data.WidgetType
 import com.echodream.screensaver.databinding.ActivitySettingsBinding
-import com.echodream.screensaver.dream.MainDreamService
+import com.echodream.screensaver.ui.preview.PreviewActivity
 import com.echodream.screensaver.network.OpenMeteoClient
 import kotlinx.coroutines.launch
 
@@ -67,7 +67,7 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.btnPreview.setOnClickListener {
             if (saveConfig()) {
-                startService(Intent(this, MainDreamService::class.java))
+                startActivity(Intent(this, PreviewActivity::class.java))
             }
         }
     }
@@ -107,14 +107,6 @@ class SettingsActivity : AppCompatActivity() {
     private fun saveConfig(): Boolean {
         val leftType = WidgetType.entries[binding.spinnerLeftWidget.selectedItemPosition]
         val rightType = WidgetType.entries[binding.spinnerRightWidget.selectedItemPosition]
-        val needsCity = leftType in listOf(WidgetType.CURRENT_WEATHER, WidgetType.WEEKLY_WEATHER) ||
-            rightType in listOf(WidgetType.CURRENT_WEATHER, WidgetType.WEEKLY_WEATHER)
-
-        if (needsCity && selectedCity == null) {
-            Toast.makeText(this, "City is mandatory for weather widgets", Toast.LENGTH_LONG).show()
-            return false
-        }
-
         val config = DreamConfig(
             paletteId = binding.spinnerPalette.selectedItemPosition,
             leftColumn = prefs.load().leftColumn.copy(
@@ -132,6 +124,12 @@ class SettingsActivity : AppCompatActivity() {
             enablePixelShift = binding.cbPixelShift.isChecked,
             enableDithering = binding.cbDithering.isChecked
         )
+
+        if (config.requiresWeather() && config.city == null) {
+            Toast.makeText(this, "City is mandatory when weather is enabled", Toast.LENGTH_LONG).show()
+            return false
+        }
+
         prefs.save(config)
         return true
     }

@@ -4,6 +4,12 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -24,8 +30,99 @@ class WidgetHolder(
     val root: View,
     val weatherIcon: WeatherIconView? = null,
     val weatherStatusText: TextView? = null,
-    val clockText: TextView? = null
+    val clockText: TextView? = null,
+    val widgetType: WidgetType? = null,
+    val analogClock: AnalogClockView? = null,
+    val flipClock: FlipClockView? = null,
+    val calendarGrid: TextView? = null,
+    val dateText: TextView? = null
 )
+
+class AnalogClockView(context: Context, private val accentColor: Int) : View(context) {
+    private var dateText = ""
+    private var hour = 12
+    private var minute = 0
+    private var second = 0
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun setTime(now: Date) {
+        val calendar = Calendar.getInstance(Locale.US)
+        calendar.time = now
+        hour = calendar.get(Calendar.HOUR)
+        minute = calendar.get(Calendar.MINUTE)
+        second = calendar.get(Calendar.SECOND)
+        dateText = SimpleDateFormat("EEE, dd MMM", Locale.ENGLISH).format(now)
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height * 0.42f
+        val radius = minOf(width, height) * 0.34f
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 4f
+        paint.color = Color.argb(180, 248, 250, 252)
+        canvas.drawCircle(cx, cy, radius, paint)
+
+        for (tick in 0 until 60) {
+            val angle = Math.toRadians((tick * 6 - 90).toDouble())
+            val outer = radius
+            val inner = if (tick % 5 == 0) radius * 0.86f else radius * 0.93f
+            val cos = kotlin.math.cos(angle).toFloat()
+            val sin = kotlin.math.sin(angle).toFloat()
+            paint.strokeWidth = if (tick % 5 == 0) 5f else 2f
+            canvas.drawLine(cx + inner * cos, cy + inner * sin, cx + outer * cos, cy + outer * sin, paint)
+        }
+
+        drawHand(canvas, cx, cy, radius, (hour % 12 + minute / 60f) * 30f, radius * 0.45f, 10f)
+        drawHand(canvas, cx, cy, radius, (minute + second / 60f) * 6f, radius * 0.68f, 6f)
+        paint.strokeWidth = 3f
+        paint.color = accentColor
+        val secondAngle = Math.toRadians((second * 6 - 90).toDouble())
+        canvas.drawLine(
+            cx - radius * 0.12f * kotlin.math.cos(secondAngle).toFloat(),
+            cy - radius * 0.12f * kotlin.math.sin(secondAngle).toFloat(),
+            cx + radius * 0.75f * kotlin.math.cos(secondAngle).toFloat(),
+            cy + radius * 0.75f * kotlin.math.sin(secondAngle).toFloat(),
+            paint
+        )
+
+        fillPaint.color = accentColor
+        canvas.drawCircle(cx, cy, 8f, fillPaint)
+        fillPaint.color = Color.argb(255, 248, 250, 252)
+        fillPaint.textAlign = Paint.Align.CENTER
+        fillPaint.textSize = radius * 0.15f
+        canvas.drawText(dateText, cx, cy + radius * 1.25f, fillPaint)
+    }
+
+    private fun drawHand(canvas: Canvas, cx: Float, cy: Float, radius: Float, degrees: Float, length: Float, width: Float) {
+        val angle = Math.toRadians((degrees - 90).toDouble())
+        paint.strokeWidth = width
+        paint.color = Color.argb(255, 248, 250, 252)
+        canvas.drawLine(cx, cy, cx + length * kotlin.math.cos(angle).toFloat(), cy + length * kotlin.math.sin(angle).toFloat(), paint)
+    }
+}
+
+class FlipClockView(context: Context, private val primaryColor: Int) : TextView(context) {
+    private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val plateDividerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    init {
+        text = "00:00"
+        textSize = 68f
+        setTextColor(primaryColor)
+        gravity = Gravity.CENTER
+        setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+    }
+
+    fun setTime(now: Date) {
+        text = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(now)
+        invalidate()
+    }
+}
 
 object WidgetFactory {
 
@@ -54,57 +151,115 @@ object WidgetFactory {
 
         return when (config.widgetType) {
             WidgetType.DIGITAL_CLOCK, WidgetType.FLIP_CLOCK -> {
-                val prefix = if (config.widgetType == WidgetType.FLIP_CLOCK) "FLIP " else ""
-                val tv = TextView(context).apply {
-                    text = "${prefix}00:00"
-                    textSize = 72f
-                    setTextColor(palette.primaryText)
-                    this.typeface = typeface
-                    gravity = Gravity.CENTER
-                }
                 val icon = WeatherIconView(context).apply {
                     layoutParams = LinearLayout.LayoutParams(96, 96).apply { topMargin = 16 }
                     iconMode = config.weatherIconMode
                     visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
                 }
                 val status = TextView(context).apply {
+                    text = "Weather"
                     textSize = 20f
                     setTextColor(palette.secondaryText)
                     this.typeface = typeface
                     gravity = Gravity.CENTER
                 }
-                container.addView(tv)
-                container.addView(icon)
-                container.addView(status)
-                WidgetHolder(container, icon, status, tv)
-            }
 
-            WidgetType.ANALOG_CLOCK -> {
-                val tv = TextView(context).apply {
-                    text = "12  3  6  9\nAnalog"
-                    textSize = 44f
-                    setTextColor(palette.accent)
+                if (config.widgetType == WidgetType.FLIP_CLOCK) {
+                    val flipClock = FlipClockView(context, palette.primaryText)
+                    val dateText = TextView(context).apply {
+                        textSize = 20f
+                        setTextColor(palette.secondaryText)
+                        this.typeface = typeface
+                        gravity = Gravity.CENTER
+                    }
+                    container.addView(flipClock)
+                    container.addView(dateText)
+                    container.addView(icon)
+                    container.addView(status)
+                    WidgetHolder(
+                        container,
+                        icon,
+                        status,
+                        dateText,
+                        config.widgetType,
+                        flipClock = flipClock,
+                        dateText = dateText
+                    )
+                }
+
+                val digitalClock = TextView(context).apply {
+                    text = "00:00"
+                    textSize = 72f
+                    setTextColor(palette.primaryText)
                     this.typeface = typeface
                     gravity = Gravity.CENTER
                 }
-                container.addView(tv)
-                WidgetHolder(container, clockText = tv)
+                val dateText = TextView(context).apply {
+                    textSize = 20f
+                    setTextColor(palette.secondaryText)
+                    this.typeface = typeface
+                    gravity = Gravity.CENTER
+                }
+                container.addView(digitalClock)
+                container.addView(dateText)
+                container.addView(icon)
+                container.addView(status)
+                WidgetHolder(
+                    container,
+                    icon,
+                    status,
+                    digitalClock,
+                    config.widgetType,
+                    dateText = dateText
+                )
+            }
+
+            WidgetType.ANALOG_CLOCK -> {
+                val analogClock = AnalogClockView(context, palette.accent).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.MATCH_PARENT
+                    ).apply { weight = 1f }
+                }
+                val icon = WeatherIconView(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(72, 72).apply { topMargin = 8 }
+                    iconMode = config.weatherIconMode
+                    visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
+                }
+                val status = TextView(context).apply {
+                    text = "Weather"
+                    textSize = 18f
+                    setTextColor(palette.secondaryText)
+                    this.typeface = typeface
+                    gravity = Gravity.CENTER
+                    visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
+                }
+                container.addView(analogClock)
+                container.addView(icon)
+                container.addView(status)
+                WidgetHolder(
+                    container,
+                    icon,
+                    status,
+                    widgetType = config.widgetType,
+                    analogClock = analogClock
+                )
             }
 
             WidgetType.CALENDAR -> {
                 val cal = Calendar.getInstance(Locale.US).apply { firstDayOfWeek = Calendar.MONDAY }
                 val header = TextView(context).apply {
-                    text = SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(Date())
+                    text = SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(cal.time)
                     textSize = 28f
                     setTextColor(palette.primaryText)
                     this.typeface = typeface
                     gravity = Gravity.CENTER
                 }
                 val grid = TextView(context).apply {
-                    text = "Mo Tu We Th Fr Sa Su\n 1  2  3  4  5  6  7"
+                    text = buildCalendarGrid(cal, palette.accent)
                     textSize = 22f
                     setTextColor(palette.secondaryText)
-                    typeface = Typeface.MONOSPACE
+                    setTypeface(Typeface.MONOSPACE)
                     gravity = Gravity.CENTER
                 }
                 container.addView(header)
@@ -121,9 +276,11 @@ object WidgetFactory {
                     fun refresh() {
                         val c = Calendar.getInstance(Locale.US).apply {
                             firstDayOfWeek = Calendar.MONDAY
+                            time = cal.time
                             add(Calendar.MONTH, offset)
                         }
                         header.text = SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(c.time)
+                        grid.text = buildCalendarGrid(c, palette.accent)
                     }
                     prev.setOnClickListener { offset--; refresh() }
                     next.setOnClickListener { offset++; refresh() }
@@ -131,7 +288,12 @@ object WidgetFactory {
                     navRow.addView(next)
                     container.addView(navRow)
                 }
-                WidgetHolder(container, clockText = header)
+                WidgetHolder(
+                    container,
+                    clockText = header,
+                    widgetType = config.widgetType,
+                    calendarGrid = grid
+                )
             }
 
             WidgetType.CURRENT_WEATHER, WidgetType.WEEKLY_WEATHER -> {
@@ -155,15 +317,26 @@ object WidgetFactory {
                 container.addView(title)
                 container.addView(icon)
                 container.addView(status)
-                WidgetHolder(container, icon, status)
+                WidgetHolder(container, icon, status, widgetType = config.widgetType)
             }
         }
     }
 
     fun bindClock(holder: WidgetHolder, now: Date = Date()) {
         val fmt = SimpleDateFormat("HH:mm", Locale.ENGLISH)
-        if (holder.clockText?.text?.contains("Analog") == false && holder.clockText?.text?.contains("yyyy") == false) {
-            holder.clockText?.text = fmt.format(now)
+        val dateFmt = SimpleDateFormat("EEE, dd MMM", Locale.ENGLISH)
+
+        when (holder.widgetType) {
+            WidgetType.ANALOG_CLOCK -> holder.analogClock?.setTime(now)
+            WidgetType.FLIP_CLOCK -> {
+                holder.flipClock?.setTime(now)
+                holder.dateText?.text = dateFmt.format(now)
+            }
+            WidgetType.DIGITAL_CLOCK -> {
+                holder.clockText?.text = fmt.format(now)
+                holder.dateText?.text = dateFmt.format(now)
+            }
+            else -> Unit
         }
     }
 
@@ -171,18 +344,87 @@ object WidgetFactory {
         when (result) {
             is WeatherResult.Fresh -> {
                 holder.weatherIcon?.weatherCode = result.data.weatherCode
-                holder.weatherStatusText?.text = "${result.data.cityName}  ${result.data.temperatureC.toInt()}°C"
+                holder.weatherStatusText?.text = formatWeatherText(holder, result.data)
             }
             is WeatherResult.CachedError -> {
                 holder.weatherIcon?.weatherCode = result.data.weatherCode
                 val tag = if (result.stale24h) "Stale (>24h)" else "Update failed"
-                holder.weatherStatusText?.text = "${result.data.cityName}  ${result.data.temperatureC.toInt()}°C · $tag"
+                holder.weatherStatusText?.text = "${formatWeatherText(holder, result.data)} · $tag"
             }
             is WeatherResult.ErrorNoCache -> {
                 holder.weatherIcon?.weatherCode = -1
                 holder.weatherStatusText?.text = result.message
             }
         }
+    }
+
+    private fun formatWeatherText(holder: WidgetHolder, data: com.echodream.screensaver.network.WeatherSnapshot): String {
+        if (holder.widgetType != WidgetType.WEEKLY_WEATHER) {
+            return "${data.cityName}  ${data.temperatureC.toInt()}°C"
+        }
+        if (data.daily.isEmpty()) {
+            return "${data.cityName}  ${data.temperatureC.toInt()}°C"
+        }
+
+        val forecast = data.daily.take(7).joinToString("\n") { day ->
+            "${formatForecastDate(day.date)}  ${day.tempMaxC.toInt()}°/${day.tempMinC.toInt()}°C"
+        }
+        return "${data.cityName}\n$forecast"
+    }
+
+    private fun formatForecastDate(date: String): String {
+        val parsed = runCatching {
+            val input = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val output = SimpleDateFormat("EEE", Locale.ENGLISH)
+            output.format(input.parse(date)!!)
+        }.getOrElse { date.takeLast(5).replace('-', '/') }
+        return parsed
+    }
+
+    private fun buildCalendarGrid(calendar: Calendar, accentColor: Int): CharSequence {
+        val now = Calendar.getInstance(Locale.US).apply { firstDayOfWeek = Calendar.MONDAY }
+        val monthStart = calendar.clone() as Calendar
+        monthStart.set(Calendar.DAY_OF_MONTH, 1)
+        val leadingDays = (monthStart.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
+        val daysInMonth = monthStart.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val text = StringBuilder("Mo Tu We Th Fr Sa Su\n")
+        repeat(leadingDays) { text.append("   ") }
+
+        var highlightStart = -1
+        var highlightLength = 0
+        val sameMonthAsNow =
+            monthStart.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+                monthStart.get(Calendar.MONTH) == now.get(Calendar.MONTH)
+        val currentDay = now.get(Calendar.DAY_OF_MONTH)
+        var dayOfWeek = leadingDays
+
+        for (day in 1..daysInMonth) {
+            val start = text.length
+            text.append(String.format(Locale.ENGLISH, "%2d", day)).append(" ")
+            if (sameMonthAsNow && day == currentDay) {
+                highlightStart = start
+                highlightLength = 2
+            }
+            dayOfWeek++
+            if (dayOfWeek % 7 == 0) text.append('\n')
+        }
+
+        val spannable = SpannableString(text.toString())
+        if (highlightStart >= 0) {
+            spannable.setSpan(
+                ForegroundColorSpan(accentColor),
+                highlightStart,
+                highlightStart + highlightLength,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            spannable.setSpan(
+                StyleSpan(android.graphics.Typeface.BOLD),
+                highlightStart,
+                highlightStart + highlightLength,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        return spannable
     }
 
     private fun topMargin(v: View, dp: Int) {

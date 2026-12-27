@@ -33,5 +33,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.preview.PreviewActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.Material3.Dark.NoActionBar" />
+
     </application>
 </manifest>

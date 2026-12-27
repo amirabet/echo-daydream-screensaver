@@ -114,10 +114,41 @@ class OpenMeteoClient(private val context: Context) {
         put("temp", s.temperatureC)
         put("code", s.weatherCode)
         put("ts", s.fetchedAtMs)
+        put("daily", org.json.JSONArray().apply {
+            s.daily.forEach { day ->
+                put(JSONObject().apply {
+                    put("date", day.date)
+                    put("code", day.weatherCode)
+                    put("max", day.tempMaxC)
+                    put("min", day.tempMinC)
+                })
+            }
+        })
     }.toString()
 
     private fun deserialize(raw: String): WeatherSnapshot? = runCatching {
         val o = JSONObject(raw)
-        WeatherSnapshot(o.getString("cityName"), o.getDouble("temp"), o.getInt("code"), o.getLong("ts"), emptyList())
+        val daily = mutableListOf<DailyForecast>()
+        val dailyJson = o.optJSONArray("daily")
+        if (dailyJson != null) {
+            for (i in 0 until dailyJson.length()) {
+                val day = dailyJson.getJSONObject(i)
+                daily.add(
+                    DailyForecast(
+                        date = day.getString("date"),
+                        weatherCode = day.getInt("code"),
+                        tempMaxC = day.getDouble("max"),
+                        tempMinC = day.getDouble("min")
+                    )
+                )
+            }
+        }
+        WeatherSnapshot(
+            o.getString("cityName"),
+            o.getDouble("temp"),
+            o.getInt("code"),
+            o.getLong("ts"),
+            daily
+        )
     }.getOrNull()
 }
