@@ -434,14 +434,14 @@ class WeeklyForecastView(
 
             cityText.apply {
                 text = "Cargando..."
-                textSize = 13f
+                textSize = 16f
                 setTextColor(palette.primaryText)
                 this.typeface = typeface
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
             freshnessText.apply {
-                textSize = 11f
+                textSize = 12f
                 setTextColor(palette.secondaryText)
                 this.typeface = typeface
                 maxLines = 1
@@ -449,12 +449,12 @@ class WeeklyForecastView(
             }
             temperatureText.apply {
                 text = "--°"
-                textSize = 21f
+                textSize = 27f
                 setTextColor(palette.primaryText)
                 this.typeface = Typeface.create(typeface, Typeface.BOLD)
             }
             currentIcon.apply {
-                layoutParams = LayoutParams(dp(40), dp(40))
+                layoutParams = LayoutParams(dp(64), dp(64))
                 this.iconMode = this@WeeklyForecastView.iconMode
                 weatherCode = -1
             }
@@ -468,7 +468,7 @@ class WeeklyForecastView(
             val summaryPill = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(6), dp(16), dp(6))
+                setPadding(dp(20), dp(12), dp(20), dp(12))
                 background = GradientDrawable().apply {
                     setColor(
                         Color.argb(
@@ -490,8 +490,7 @@ class WeeklyForecastView(
             }
             addView(
                 summaryPill,
-                LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
+                LayoutParams(LayoutParams.MATCH_PARENT, dp(92)).apply {
                     topMargin = dp(8)
                 }
             )

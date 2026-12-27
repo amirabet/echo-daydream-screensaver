@@ -7,6 +7,7 @@
 - Restyled flip-clock cards and added matching half-width weather and two-line date pills below them.
 - Enlarged the digital clock in a translucent accent pill and gave it the same split weather/date footer layout.
 - Simplified the analog clock to a large translucent, theme-colored dial with no markers and the shared weather/date footer.
+- Expanded the Current Weather summary pill across the widget and increased its height, icon, and text sizes.
 
 ## 0.0.3 - 2026-12-27
 
