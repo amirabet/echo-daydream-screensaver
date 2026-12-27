@@ -57,21 +57,24 @@ class GradientBackgroundView(
         val h = height.toFloat().coerceAtLeast(1f)
 
         val colors = palette.gradientColors
-        val c0 = colors.getOrElse(0) { 0xFF0F172A.toInt() }
-        val c1 = colors.getOrElse(1) { c0 }
-        val c2 = colors.getOrElse(2) { c1 }
+            .takeIf { it.size >= 2 }
+            ?: intArrayOf(palette.defaultCardBg, palette.accent)
+        val c1 = colors.getOrElse(1) { colors.first() }
+        val c2 = colors.getOrElse(2) { colors.last() }
+        val c3 = colors.getOrElse(3) { colors.last() }
 
         val sweepCx = w * 0.52f
         val sweepCy = h * 0.48f
-        val sweepColors = intArrayOf(c0, c1, c2, c1, c0)
-        val sweepPositions = floatArrayOf(0f, 0.32f, 0.62f, 0.86f, 1f)
+        val sweepPositions = FloatArray(colors.size) { index ->
+            index.toFloat() / (colors.size - 1)
+        }
 
         sweepMatrix.reset()
         sweepMatrix.postRotate(phase * 360f, sweepCx, sweepCy)
-        sweepPaint.shader = SweepGradient(sweepCx, sweepCy, sweepColors, sweepPositions).apply {
+        sweepPaint.shader = SweepGradient(sweepCx, sweepCy, colors, sweepPositions).apply {
             setLocalMatrix(sweepMatrix)
         }
-        sweepPaint.alpha = 150
+        sweepPaint.alpha = 210
         canvas.drawRect(0f, 0f, w, h, sweepPaint)
 
         val angle = phase * Math.PI * 2.0
@@ -102,7 +105,7 @@ class GradientBackgroundView(
             w * (0.50f + 0.18f * cos(angle + 4.2).toFloat()),
             h * (0.78f + 0.08f * sin(angle + 4.2).toFloat()),
             radius,
-            palette.accent,
+            c3,
             145,
             w,
             h

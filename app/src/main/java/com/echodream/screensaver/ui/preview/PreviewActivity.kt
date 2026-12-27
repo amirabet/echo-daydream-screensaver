@@ -14,6 +14,7 @@ import com.echodream.screensaver.data.DreamPreferences
 import com.echodream.screensaver.data.PaletteCatalog
 import com.echodream.screensaver.databinding.DreamMainBinding
 import com.echodream.screensaver.dream.GradientBackgroundView
+import com.echodream.screensaver.dream.PixelBurnInOverlay
 import com.echodream.screensaver.network.OpenMeteoClient
 import com.echodream.screensaver.ui.widgets.WidgetFactory
 import com.echodream.screensaver.ui.widgets.WidgetHolder
@@ -28,6 +29,7 @@ class PreviewActivity : AppCompatActivity() {
     private lateinit var preferences: DreamPreferences
     private lateinit var weatherClient: OpenMeteoClient
     private var gradientView: GradientBackgroundView? = null
+    private var burnInOverlay: PixelBurnInOverlay? = null
     private var leftHolder: WidgetHolder? = null
     private var rightHolder: WidgetHolder? = null
     private var weatherJob: Job? = null
@@ -80,6 +82,18 @@ class PreviewActivity : AppCompatActivity() {
 
         renderWidget(isLeft = true)
         renderWidget(isLeft = false)
+        if (config.enableDithering) {
+            burnInOverlay = PixelBurnInOverlay(this).also {
+                binding.dreamRoot.addView(
+                    it,
+                    android.widget.FrameLayout.LayoutParams(
+                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+                it.startPattern()
+            }
+        }
 
         handler.post(clockRunnable)
         lowBrightness = false
@@ -91,6 +105,7 @@ class PreviewActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
         weatherJob?.cancel()
         gradientView?.stopAnimation()
+        burnInOverlay?.stopPattern()
         setBrightness(dayBrightnessPercent)
         super.onDestroy()
     }

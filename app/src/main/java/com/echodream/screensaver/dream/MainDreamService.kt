@@ -6,6 +6,7 @@ import android.os.Looper
 import android.service.dreams.DreamService
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.FrameLayout
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import androidx.lifecycle.Lifecycle
@@ -37,6 +38,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
     private lateinit var weatherClient: OpenMeteoClient
 
     private var gradientView: GradientBackgroundView? = null
+    private var burnInOverlay: PixelBurnInOverlay? = null
     private var leftHolder: WidgetHolder? = null
     private var rightHolder: WidgetHolder? = null
     private var weatherJob: Job? = null
@@ -106,6 +108,17 @@ class MainDreamService : DreamService(), LifecycleOwner {
 
         renderWidget(isLeft = true)
         renderWidget(isLeft = false)
+        if (config.enableDithering) {
+            burnInOverlay = PixelBurnInOverlay(this).also {
+                vb.dreamRoot.addView(
+                    it,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+        }
 
         applyImmersiveMode()
     }
@@ -114,6 +127,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
         super.onDreamingStarted()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         gradientView?.startAnimation()
+        burnInOverlay?.startPattern()
         handler.post(clockRunnable)
         lowBrightness = false
         setBrightness(config.dayBrightnessPercent)
@@ -128,6 +142,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
         weatherJob?.cancel()
         handler.removeCallbacksAndMessages(null)
         gradientView?.stopAnimation()
+        burnInOverlay?.stopPattern()
         setBrightness(config.dayBrightnessPercent)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
     }
@@ -135,6 +150,7 @@ class MainDreamService : DreamService(), LifecycleOwner {
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        burnInOverlay?.stopPattern()
         binding = null
     }
 

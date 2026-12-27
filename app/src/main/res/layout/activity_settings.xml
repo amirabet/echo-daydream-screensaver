@@ -154,7 +154,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:checked="true"
-            android:text="Enable gradient dithering"
+            android:text="Enable animated pixel burn-in pattern"
             android:textColor="#E2E8F0" />
 
         <TextView

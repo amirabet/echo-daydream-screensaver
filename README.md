@@ -13,7 +13,7 @@ It uses Android's `DreamService` API and presents clocks, calendars, and weather
 - Ten predefined LineageOS-inspired palettes
 - Configurable widget fonts and weather icon modes
 - Optional calendar month navigation
-- Optional pixel micro-shifting and gradient dithering
+- Optional pixel micro-shifting and an animated checkerboard burn-in pattern
 - City search through Open-Meteo
 - Weather polling every 30 minutes
 - Cached weather with fresh, failed-refresh, stale, and no-cache states
@@ -84,7 +84,7 @@ EchoDream settings support:
 - City search for weather widgets
 - Calendar navigation
 - Pixel micro-shifting
-- Gradient dithering
+- Animated checkerboard pixel dimming that switches patterns every minute
 
 Settings are stored locally in `SharedPreferences`. The dream reads configuration when it starts; changes do not require restarting the app, but a currently running dream may need to be restarted.
 

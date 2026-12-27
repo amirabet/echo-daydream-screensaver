@@ -4,6 +4,8 @@
 
 - Removed the separator dots between the hour and minute flip-clock cards.
 - Added an optional dark flip-clock style, configurable independently for each column.
+- Updated the animated background to use every gradient color stop defined by each palette.
+- Added an animated checkerboard pixel-dimming overlay that alternates every minute when pixel dithering is enabled.
 
 ## 0.0.2 - 2026-12-27
 
