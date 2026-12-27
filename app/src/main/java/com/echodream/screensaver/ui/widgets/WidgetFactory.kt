@@ -40,7 +40,8 @@ class WidgetHolder(
     val flipClock: FlipClockView? = null,
     val calendarGrid: CalendarGridView? = null,
     val dateText: TextView? = null,
-    val weeklyForecast: WeeklyForecastView? = null
+    val weeklyForecast: WeeklyForecastView? = null,
+    val weatherTemperatureText: TextView? = null
 )
 
 class AnalogClockView(
@@ -723,17 +724,44 @@ object WidgetFactory {
         return when (config.widgetType) {
             WidgetType.DIGITAL_CLOCK, WidgetType.FLIP_CLOCK -> {
                 val icon = WeatherIconView(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(96, 96).apply { topMargin = 16 }
+                    layoutParams = LinearLayout.LayoutParams(dp(context, 40), dp(context, 40))
                     iconMode = config.weatherIconMode
-                    visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
                 }
-                val status = TextView(context).apply {
-                    text = "Weather"
-                    textSize = 20f
-                    setTextColor(palette.secondaryText)
+                val temperature = TextView(context).apply {
+                    text = "--°"
+                    textSize = 21f
+                    setTextColor(palette.defaultCardBg)
+                    this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                    maxLines = 1
+                }
+                val location = TextView(context).apply {
+                    text = "Cargando..."
+                    textSize = 13f
+                    setTextColor(palette.defaultCardBg)
                     this.typeface = typeface
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+                val weatherText = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(temperature)
+                    addView(location)
+                }
+                val weatherComplication = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER
+                    setPadding(dp(context, 12), dp(context, 6), dp(context, 16), dp(context, 6))
+                    background = GradientDrawable().apply {
+                        setColor(palette.primaryText)
+                        cornerRadius = dp(context, 28).toFloat()
+                    }
                     visibility = if (config.showWeatherComplication) View.VISIBLE else View.GONE
+                    addView(icon)
+                    addView(weatherText, LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginStart = dp(context, 8) })
                 }
 
                 if (config.widgetType == WidgetType.FLIP_CLOCK) {
@@ -746,15 +774,15 @@ object WidgetFactory {
                     }
                     container.addView(flipClock)
                     container.addView(dateText)
-                    container.addView(icon)
-                    container.addView(status)
+                    container.addView(weatherComplication)
                     return WidgetHolder(
                         container,
                         icon,
-                        status,
+                        location,
                         widgetType = config.widgetType,
                         flipClock = flipClock,
-                        dateText = dateText
+                        dateText = dateText,
+                        weatherTemperatureText = temperature
                     )
                 }
 
@@ -773,15 +801,15 @@ object WidgetFactory {
                 }
                 container.addView(digitalClock)
                 container.addView(dateText)
-                container.addView(icon)
-                container.addView(status)
+                container.addView(weatherComplication)
                 WidgetHolder(
                     container,
                     icon,
-                    status,
+                    location,
                     digitalClock,
                     config.widgetType,
-                    dateText = dateText
+                    dateText = dateText,
+                    weatherTemperatureText = temperature
                 )
             }
 
@@ -974,10 +1002,13 @@ object WidgetFactory {
         when (result) {
             is WeatherResult.Fresh -> {
                 holder.weeklyForecast?.bind(result.data) ?: run {
+                    val data = result.data
                     bindWeatherDetails(
                         holder,
-                        result.data.weatherCode,
-                        formatWeatherText(result.data)
+                        data.weatherCode,
+                        formatWeatherText(data),
+                        "${data.temperatureC.toInt()}°",
+                        data.cityName
                     )
                 }
             }
@@ -990,7 +1021,14 @@ object WidgetFactory {
                     )
                 } else {
                     val tag = if (result.stale24h) "Stale (>24h)" else "Update failed"
-                    bindWeatherDetails(holder, -2, "${formatWeatherText(result.data)} · $tag")
+                    val data = result.data
+                    bindWeatherDetails(
+                        holder,
+                        -2,
+                        "${formatWeatherText(data)} · $tag",
+                        "${data.temperatureC.toInt()}°",
+                        "${data.cityName} · $tag"
+                    )
                 }
             }
             is WeatherResult.ErrorNoCache -> {
@@ -1001,11 +1039,21 @@ object WidgetFactory {
         }
     }
 
-    private fun bindWeatherDetails(holder: WidgetHolder, weatherCode: Int, caption: String) {
+    private fun bindWeatherDetails(
+        holder: WidgetHolder,
+        weatherCode: Int,
+        caption: String,
+        temperatureText: String = "--°",
+        locationText: String = caption
+    ) {
         holder.analogClock?.setWeather(weatherCode, caption)
         holder.weatherIcon?.weatherCode = weatherCode
-        holder.weatherStatusText?.text = caption
+        holder.weatherStatusText?.text = locationText
+        holder.weatherTemperatureText?.text = temperatureText
     }
+
+    private fun dp(context: Context, value: Int): Int =
+        (value * context.resources.displayMetrics.density).toInt()
 
     private fun formatWeatherText(data: WeatherSnapshot): String =
         "${data.cityName}  ${data.temperatureC.toInt()}°C"

@@ -7,6 +7,7 @@
 - Updated the animated background to use every gradient color stop defined by each palette.
 - Added an animated checkerboard pixel-dimming overlay that alternates every minute when pixel dithering is enabled.
 - Enlarged the analog clock, matched its dial to the selected palette, moved the date below the dial, and placed current weather inside the face.
+- Restyled digital and flip-clock weather complications as compact icon/temperature/city pills.
 
 ## 0.0.2 - 2026-12-27
 
