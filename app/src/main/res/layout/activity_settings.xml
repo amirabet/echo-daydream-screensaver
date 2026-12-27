@@ -65,9 +65,8 @@
             android:id="@+id/cb_left_dark_flip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Use dark flip clock"
-            android:textColor="#E2E8F0"
-            android:visibility="gone" />
+            android:text="Use dark flip style in this column"
+            android:textColor="#E2E8F0" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -97,9 +96,8 @@
             android:id="@+id/cb_right_dark_flip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Use dark flip clock"
-            android:textColor="#E2E8F0"
-            android:visibility="gone" />
+            android:text="Use dark flip style in this column"
+            android:textColor="#E2E8F0" />
 
         <TextView
             android:layout_width="wrap_content"

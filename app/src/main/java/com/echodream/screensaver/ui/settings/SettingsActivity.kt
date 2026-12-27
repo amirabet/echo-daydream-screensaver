@@ -2,7 +2,7 @@ package com.echodream.screensaver.ui.settings
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.AdapterView
+import android.view.Gravity
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
@@ -40,6 +40,7 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        configureDropdownWidths()
 
         prefs = DreamPreferences(this)
         weatherClient = OpenMeteoClient(this)
@@ -49,7 +50,6 @@ class SettingsActivity : AppCompatActivity() {
         setupSpinners(current)
         bindValues(current)
         setupWidgetAvailability(current)
-        setupFlipClockOptions()
         setupBrightnessControls()
 
         binding.btnSearchCity.setOnClickListener {
@@ -117,6 +117,29 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun configureDropdownWidths() {
+        binding.root.post {
+            val contentWidth = binding.root.width - binding.root.paddingLeft - binding.root.paddingRight
+            val dropdownWidth = (contentWidth * 0.7f).toInt()
+            listOf(
+                binding.spinnerPalette,
+                binding.spinnerLeftWidget,
+                binding.spinnerLeftFont,
+                binding.spinnerLeftIconMode,
+                binding.spinnerRightWidget,
+                binding.spinnerRightFont,
+                binding.spinnerRightIconMode
+            ).forEach { spinner ->
+                val params = spinner.layoutParams
+                params.width = dropdownWidth
+                if (params is LinearLayout.LayoutParams) params.gravity = Gravity.START
+                spinner.layoutParams = params
+                spinner.dropDownWidth = dropdownWidth
+                spinner.dropDownHorizontalOffset = 0
+            }
+        }
+    }
+
     private fun bindValues(current: DreamConfig) {
         binding.spinnerLeftWidget.setSelection(current.leftColumn.widgetType.ordinal)
         binding.spinnerRightWidget.setSelection(current.rightColumn.widgetType.ordinal)
@@ -136,30 +159,6 @@ class SettingsActivity : AppCompatActivity() {
         binding.seekNightBrightness.progress = current.nightBrightnessPercent
         binding.tvNightBrightness.text =
             "Night brightness (21:00-06:59): ${current.nightBrightnessPercent}%"
-    }
-
-    private fun setupFlipClockOptions() {
-        bindFlipClockOption(binding.spinnerLeftWidget, binding.cbLeftDarkFlip, isLeft = true)
-        bindFlipClockOption(binding.spinnerRightWidget, binding.cbRightDarkFlip, isLeft = false)
-    }
-
-    private fun bindFlipClockOption(spinner: Spinner, option: View, isLeft: Boolean) {
-        fun updateVisibility() {
-            val selected = selectedWidgetType(isLeft)
-            option.visibility = if (selected == WidgetType.FLIP_CLOCK) View.VISIBLE else View.GONE
-        }
-
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) = updateVisibility()
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-        updateVisibility()
     }
 
     private fun setupWidgetAvailability(current: DreamConfig) {
