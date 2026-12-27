@@ -2,6 +2,7 @@ package com.echodream.screensaver.ui.settings
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.SeekBar
 import android.widget.Toast
@@ -91,6 +92,19 @@ class SettingsActivity : AppCompatActivity() {
         binding.spinnerRightIconMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
 
         binding.spinnerPalette.setSelection(current.paletteId)
+        binding.palettePreview.setPalette(PaletteCatalog.get(current.paletteId))
+        binding.spinnerPalette.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                binding.palettePreview.setPalette(PaletteCatalog.get(position))
+            }
+
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+        }
     }
 
     private fun bindValues(current: DreamConfig) {

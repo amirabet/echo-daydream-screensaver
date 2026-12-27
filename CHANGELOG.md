@@ -4,6 +4,7 @@
 
 - Completed the Android Gradle project and verified debug APK builds.
 - Added ten selectable color palettes and an animated conical gradient with moving radial mesh highlights, dithering, and optional pixel shifting.
+- Added a live palette preview in settings with the selected gradient, widget surface, text colors, and accent swatches.
 - Added configurable digital, analog, flip-clock, calendar, current-weather, and weekly-weather widgets in independent columns.
 - Implemented live clocks, a split-flap flip clock with animated digit changes, Spanish date/time formatting, generated Monday-first calendars, current-day highlighting, and optional month navigation.
 - Restyled the calendar with a bold accent month heading, compact month arrows, Spanish weekday labels, and a circular highlight for today.

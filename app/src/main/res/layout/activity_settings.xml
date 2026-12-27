@@ -31,6 +31,12 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp" />
 
+        <com.echodream.screensaver.ui.settings.PalettePreviewView
+            android:id="@+id/palette_preview"
+            android:layout_width="match_parent"
+            android:layout_height="88dp"
+            android:layout_marginTop="8dp" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
