@@ -44,6 +44,16 @@ class WidgetHolder(
     val weatherTemperatureText: TextView? = null
 )
 
+private fun TextView.applyWidgetTitleStyle(palette: DreamPalette, typeface: Typeface) {
+    textSize = 25f
+    setTextColor(palette.accent)
+    this.typeface = Typeface.create(typeface, Typeface.BOLD)
+    gravity = Gravity.TOP or Gravity.START
+    textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+    maxLines = 1
+    ellipsize = TextUtils.TruncateAt.END
+}
+
 class AnalogClockView(
     context: Context,
     private val palette: DreamPalette,
@@ -451,18 +461,14 @@ class WeeklyForecastView(
         orientation = VERTICAL
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.TOP
         }
         val titleColumn = LinearLayout(context).apply {
             orientation = VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.TOP or Gravity.START
         }
         cityText.apply {
-            textSize = 22f
-            setTextColor(palette.primaryText)
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
+            applyWidgetTitleStyle(palette, typeface)
         }
         freshnessText.apply {
             textSize = 14f
@@ -608,7 +614,7 @@ class WeeklyForecastView(
         stale: Boolean = false,
         refreshFailed: Boolean = false
     ) {
-        cityText.text = data.cityName
+        cityText.text = data.cityName.uppercase(Locale("es", "ES"))
         temperatureText.text = "${data.temperatureC.toInt()}°"
         freshnessText.text = when {
             stale -> "Datos meteorológicos antiguos"
@@ -651,7 +657,7 @@ class WeeklyForecastView(
     }
 
     fun showError(message: String) {
-        cityText.text = "Previsión no disponible"
+        cityText.text = "Previsión no disponible".uppercase(Locale("es", "ES"))
         freshnessText.text = message
         temperatureText.text = "--°"
         currentIcon.weatherCode = -1
@@ -860,10 +866,7 @@ object WidgetFactory {
                 val spanish = Locale("es", "ES")
                 val header = TextView(context).apply {
                     text = SimpleDateFormat("MMMM yyyy", spanish).format(cal.time).uppercase(spanish)
-                    textSize = 25f
-                    setTextColor(palette.accent)
-                    this.typeface = Typeface.create(typeface, Typeface.BOLD)
-                    gravity = Gravity.CENTER_VERTICAL
+                    applyWidgetTitleStyle(palette, typeface)
                 }
                 val grid = CalendarGridView(
                     context,
@@ -881,6 +884,10 @@ object WidgetFactory {
                 val headerRow = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
                 }
                 headerRow.addView(
                     header,
@@ -958,10 +965,12 @@ object WidgetFactory {
 
             WidgetType.CURRENT_WEATHER -> {
                 val title = TextView(context).apply {
-                    text = "Current Weather"
-                    textSize = 26f
-                    setTextColor(palette.primaryText)
-                    this.typeface = typeface
+                    text = "CURRENT WEATHER"
+                    applyWidgetTitleStyle(palette, typeface)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
                 }
                 val icon = WeatherIconView(context).apply {
                     layoutParams = LinearLayout.LayoutParams(140, 140).apply { topMargin = 16 }
