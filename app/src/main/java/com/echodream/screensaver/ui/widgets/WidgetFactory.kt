@@ -150,7 +150,7 @@ class FlipClockView(
     private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = colorWithAlpha(
             if (darkStyle) palette.defaultCardBg else palette.primaryText,
-            190
+            150
         )
     }
     private val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
